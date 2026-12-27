@@ -125,7 +125,7 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   // Half-resolution lighting buffer: mask spill to the existing ASCII skyline.
   bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
-  const deck=shore-H*.035, towerX=W*(W/H>1.5?.42:.39), height=Math.min(H*(W/H>1.5?.40:.35),W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
+  const deck=shore-H*.035, towerX=W*(W/H>1.5?.58:.61), height=Math.min(H*(W/H>1.5?.40:.35),W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
   const greeting=document.getElementById('ending');
   // Measure unscaled text on every resize, including orientation changes.
   greeting.style.removeProperty('--fit');
@@ -165,8 +165,8 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   // Tall single golden pylon, asymmetric cable fan to each bank.
   const leg=height*.087, body=height*.036, merge=top+height*.65;
   for(let side of [-1,1]){
-    const count=28, mainReach=Math.min(W*.98-towerX,(towerX-W*.02)*300/175), reach=side<0?mainReach*175/300:mainReach;
-    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=side<0?deck-height*.91*(leg+q*(reach-leg))/reach:top+height*(.055+(1-q)*.24);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
+    const count=28, mainReach=Math.min(towerX-W*.02,(W*.98-towerX)*300/175), reach=side<0?mainReach:mainReach*175/300;
+    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=side>0?deck-height*.91*(leg+q*(reach-leg))/reach:top+height*(.055+(1-q)*.24);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
   }
   // Tower silhouette, splitting into two legs above the deck.
   x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
