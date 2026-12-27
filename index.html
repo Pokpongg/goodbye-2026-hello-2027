@@ -16,7 +16,17 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 .end.visible{opacity:1}.end .small{letter-spacing:.26em;color:#e7c9a5;font-size:clamp(10px,2vw,13px);margin:0 0 24px}.end h1{font-family:Georgia,serif;letter-spacing:-.04em;font-size:clamp(48px,10vw,100px);margin:0;font-weight:400;line-height:.98;color:#f5e9d6}.end p{font-family:Georgia,serif;font-size:clamp(16px,3vw,23px);line-height:1.6;color:#c9cad7;margin-top:22px}.end .last{font:11px ui-monospace,monospace;letter-spacing:.16em;color:#bb9e82;margin-top:24px}
 .immersive header,.immersive .controls,.immersive .progress{opacity:0;pointer-events:none}.immersive .exit{display:block}.exit{display:none;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:#10112060;color:#f3e0c3;opacity:.6}
 @media(max-width:500px){header{left:16px}button{padding:10px 8px;font-size:10px}.controls{gap:2px;max-width:calc(100vw - 16px)}}
-.start-screen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#03040b55;text-align:center;padding:24px}.start-screen[hidden]{display:none}.start-screen h1{font:400 clamp(32px,7vw,65px) Georgia,serif;color:#f5e9d6;margin:12px 0}.start-screen p{font-size:12px;color:#d3c4b2;letter-spacing:.08em}.start-screen button{border:1px solid #e7c99e;background:#101120d9;color:#f5e9d6;padding:15px 26px;margin-top:16px;font-size:14px}.waiting .controls,.waiting .progress{visibility:hidden}</style>
+.start-screen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#03040b55;text-align:center;padding:24px}.start-screen[hidden]{display:none}.start-screen h1{font:400 clamp(32px,7vw,65px) Georgia,serif;color:#f5e9d6;margin:12px 0}.start-screen p{font-size:12px;color:#d3c4b2;letter-spacing:.08em}.start-screen button{border:1px solid #e7c99e;background:#101120d9;color:#f5e9d6;padding:15px 26px;margin-top:16px;font-size:14px}.waiting .controls,.waiting .progress{visibility:hidden}
+body.cinematic header,body.cinematic .progress,body.cinematic .controls{opacity:0;visibility:hidden;pointer-events:none}
+body.cinematic .exit{display:block;opacity:.38}
+body.cinematic.show-complete .controls{opacity:1;visibility:visible;pointer-events:auto}
+body.cinematic.show-complete #musicToggle,body.cinematic.show-complete #play,body.cinematic.show-complete #full{display:none}
+body.cinematic.show-complete .controls{background:#090b1755}
+.end h1{font-size:clamp(30px,min(10vw,12vh),100px)}
+.end .small,.end .last{margin:clamp(6px,2.5vh,24px) 0}
+.end p{font-size:clamp(13px,min(3vw,4vh),23px);margin:clamp(6px,2.5vh,22px) 0}
+@media(max-height:500px){.end{top:35%}.end p{line-height:1.3}}
+</style>
 </head>
 <body class="waiting">
 <canvas id="scene" aria-label="Animated ASCII fireworks over the illuminated Rama VIII Bridge and Chao Phraya River in Bangkok"></canvas>
@@ -74,14 +84,14 @@ let seed=42;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/42949
 function layer(){const a=document.createElement('canvas');a.width=Math.ceil(W*D);a.height=Math.ceil(H*D);const x=a.getContext('2d');x.scale(D,D);return [a,x]}
 function ridge(x,pts){for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const a=pts[i-1],b=pts[i],f=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;}return pts.at(-1)[1]}
 function noise(x){return Math.sin(x*37)*.007+Math.sin(x*97+1)*.004+Math.sin(x*191)*.0016}
-function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||1,1.65);c.width=Math.ceil(W*D);c.height=Math.ceil(H*D);ctx.setTransform(c.width/W,0,0,c.height/H,0,0);shore=H*.80;unit=Math.min(W,H*.83);seed=421;
+function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||1,1.65);c.width=Math.ceil(W*D);c.height=Math.ceil(H*D);ctx.setTransform(c.width/W,0,0,c.height/H,0,0);shore=H*(W/H>1.5?.76:.80);unit=Math.min(W*.94,H*(W/H>1.5?.77:.83));seed=421;
   let x;[sky,x]=layer();let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#02030a');g.addColorStop(.55,'#080c1d');g.addColorStop(.79,'#151727');g.addColorStop(1,'#03050d');x.fillStyle=g;x.fillRect(0,0,W,H);
   stars=[];for(let i=0;i<Math.min(400,W*H/2700);i++){let sx=rand()*W,sy=rand()*shore*.83,a=.12+rand()*.44;stars.push([sx,sy,a,rand()*6]);x.fillStyle=rgb([171,190,227],a*.7);x.font=(rand()<.1?8:6)+'px monospace';x.fillText(rand()<.09?'+':'.',sx,sy)}
   [terrain,x]=layer();
   // Half-resolution lighting buffer: mask spill to the existing ASCII skyline.
   bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
-  const deck=shore-H*.035, towerX=W*.39, height=Math.min(H*.35,W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
+  const deck=shore-H*.035, towerX=W*(W/H>1.5?.42:.39), height=Math.min(H*(W/H>1.5?.40:.35),W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
   cityLights=[];celebrationWindows=[];twinklePoints=[];
   x.textBaseline='middle';x.font='7px monospace';
   // Layered riverside skyline; dotted windows, varied rooflines and antennae.
@@ -146,6 +156,7 @@ for(const cue of plan){
   cue[7]=cue[6]?t+1.05:natural+(accent-natural)*(t>=25.4?.55:1);
 }
 function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
+  const aspect=W/H,margin=Math.min(.24,unit*.28*scale/W);if(startAt!==null){fx=Math.max(margin,Math.min(1-margin,fx));fy=Math.max(.13,Math.min(aspect>1.5?.48:.60,fy*(aspect>1.5?.87:1)));}
   const b={x:fx*W,y:fy*H,col:colors[ci],type:kind,scale,t:0,
     life:startAt===null?(instant?1.05:rng(.8,1.24)):burstAt-startAt,
     startAt,sx:fx*W+rng(-20,20),sy:shore};
@@ -220,7 +231,7 @@ function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const b of riverBoats){
-    const k=.9*b.scale*Math.min(1.65,1.65*W/390);
+    const k=.9*b.scale*Math.min(1.65,1.65*W/390,(H-shore)/85);
     const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[7]))-2-b.delay);
     const travel=120+b.phase*W+sailing*b.speed;
     const x=b.dir>0?travel-120:W+120-travel;
@@ -290,16 +301,16 @@ function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!pau
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
-  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){clearSfx();time=0;idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=42)document.body.classList.add('show-complete');draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');clearSfx();time=0;idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=async()=>{document.body.classList.add('immersive');try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){/* iPhone uses immersive viewport fallback */}};
-const leave=async()=>{document.body.classList.remove('immersive');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
+const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 document.getElementById('full').onclick=enter;document.getElementById('exit').onclick=leave;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('immersive')});
-c.addEventListener('pointerdown',e=>{if(ended){reset();return} if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),.83,true)});
+c.addEventListener('pointerdown',e=>{if(ended)return; if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),.83,true)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')leave();if(e.key===' '&&e.target===document.body){e.preventDefault();play.click()}});document.addEventListener('visibilitychange',()=>{prev=0});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{let ow=W,oh=H;resize();if(ow&&oh){for(const a of [...particles,...bursts,...shells]){a.x*=W/ow;a.y*=H/oh;if(a.sx!==undefined){a.sx*=W/ow;a.sy*=H/oh}}}draw(0)},80)});
-document.getElementById('startShow').onclick=()=>{document.getElementById('startScreen').hidden=true;document.body.classList.remove('waiting');prev=0;reset()};resize();draw(0);raf=requestAnimationFrame(frame);
+document.getElementById('startShow').onclick=()=>{document.getElementById('startScreen').hidden=true;document.body.classList.remove('waiting');prev=0;reset();enter()};resize();draw(0);raf=requestAnimationFrame(frame);
 })();
 </script>
 </body>
