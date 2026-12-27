@@ -297,7 +297,7 @@ function drawRiverBoats(fest){
 function drawShootingStar(){
   const p=(time-40)/2;
   if(p<0||p>=1||reducedLight.matches)return;
-  const x=W*(.86-.79*p),y=H*(.15+.18*p);
+  const x=W*(.86-.79*p),y=(parseFloat(document.getElementById('ending').style.getPropertyValue('--greeting-top'))||H*.29)+H*.18*(p-(.86-.5)/.79);
   const a=Math.min(1,p*12)*(1-Math.pow(p,3));
   ctx.save();ctx.globalCompositeOperation='screen';
   for(let j=18;j>=1;j--){
@@ -340,7 +340,7 @@ document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused
 const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>{if(request&&!(/iPhone|iPod/i.test(navigator.userAgent)))document.body.classList.add('fullscreen-fallback');else document.body.classList.remove('fullscreen-fallback');};if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 document.getElementById('full').onclick=enter;document.getElementById('exit').onclick=leave;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('immersive')});
-c.addEventListener('pointerdown',e=>{if(ended)return; if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),.83,true)});
+c.addEventListener('pointerdown',e=>{if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),ended?.48:.65,true)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')leave();if(e.key===' '&&e.target===document.body){e.preventDefault();play.click()}});document.addEventListener('visibilitychange',()=>{prev=0});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{let ow=W,oh=H;resize();if(ow&&oh){for(const a of [...particles,...bursts,...shells]){a.x*=W/ow;a.y*=H/oh;if(a.sx!==undefined){a.sx*=W/ow;a.sy*=H/oh}}}draw(0)},80)});
 document.getElementById('startShow').onclick=()=>{document.getElementById('startScreen').hidden=true;document.body.classList.remove('waiting');prev=0;enter();reset()};resize();draw(0);raf=requestAnimationFrame(frame);
