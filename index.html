@@ -31,8 +31,10 @@ body.cinematic.fullscreen-fallback:not(.show-complete) .controls button:not(#ful
 body.cinematic.fullscreen-fallback.show-complete #full{display:inline-block}
 .end.fading{opacity:0;transition:opacity 3s ease}
 @media(pointer:coarse){body.cinematic.fullscreen-fallback:not(.show-complete) .controls{opacity:0;visibility:hidden;pointer-events:none}body.cinematic.show-complete #full{display:none}}
-body.cinematic header,body.immersive header{opacity:.72;visibility:visible;pointer-events:none}
-body.cinematic .exit,body.immersive .exit{font-size:24px;line-height:1;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;opacity:.65;color:#f3e0c3;background:#10112045}
+body.cinematic header,body.immersive header{opacity:.58;visibility:visible;pointer-events:none}
+body.cinematic .exit,body.immersive .exit{font-size:24px;line-height:1;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;opacity:.50;color:#f3e0c3;background:#10112045}
+body.cinematic.show-complete .controls{opacity:0;visibility:hidden;pointer-events:none}
+#replay{display:none!important}
 </style>
 </head>
 <body class="waiting">
@@ -272,9 +274,9 @@ function drawRiverBoats(fest){
       ctx.fillRect(xx,y+2*k+Math.sin(time*2+j)*k,4*k,1);
       ctx.fillRect(xx,y+4*k+j*.5*k,3*k,1);
     }
-    ctx.fillStyle=rgb(lit([9,13,23],.32),1);ctx.beginPath();ctx.moveTo(x-width*.55,y-1*k);ctx.lineTo(x+width*.55,y-1*k);ctx.lineTo(x+width*.37,y+4*k);ctx.lineTo(x-width*.40,y+4*k);ctx.closePath();ctx.fill();
-    ctx.fillStyle=rgb(lit([172,133,88],.85),.85);ctx.fillRect(x-width*.45,y,width*.9,1);
-    ctx.fillStyle=rgb(lit([21,25,35],.48),1);ctx.fillRect(x-width*.31,y-8*k,width*.62,7*k);
+    ctx.fillStyle=rgb(lit([9,13,23],.16),1);ctx.beginPath();ctx.moveTo(x-width*.55,y-1*k);ctx.lineTo(x+width*.55,y-1*k);ctx.lineTo(x+width*.37,y+4*k);ctx.lineTo(x-width*.40,y+4*k);ctx.closePath();ctx.fill();
+    ctx.fillStyle=rgb(lit([172,133,88],.425),.85);ctx.fillRect(x-width*.45,y,width*.9,1);
+    ctx.fillStyle=rgb(lit([21,25,35],.24),1);ctx.fillRect(x-width*.31,y-8*k,width*.62,7*k);
     ctx.fillStyle=rgb(gold,.55+fest*.4);ctx.fillRect(x-width*.35,y-8*k,width*.70,1);
     ctx.font=Math.max(5,7*k)+'px monospace';
     for(let j=-2;j<=2;j++){ctx.fillStyle=rgb(gold,.48+fest*.45);ctx.fillText(':',x+j*5*k,y-4*k);}
