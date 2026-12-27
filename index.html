@@ -166,7 +166,7 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   const leg=height*.087, body=height*.036, merge=top+height*.65;
   for(let side of [-1,1]){
     const count=28, mainReach=Math.min(W*.98-towerX,(towerX-W*.02)*300/175), reach=side<0?mainReach*175/300:mainReach;
-    for(let i=0;i<count;i++){const q=i/(count-1), distance=side<0?reach*(.48+.52*q):reach*(.055+.945*q), anchor=towerX+side*distance, sy=side<0?top+height*(.49-.45*q):top+height*(.53-.49*q);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
+    for(let i=0;i<count;i++){const q=i/(count-1), distance=side<0?reach*(.48+.52*q):reach*(.055+.945*q), anchor=towerX+side*distance, sy=top+height*(.53-.49*q);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
   }
   // Tower silhouette, splitting into two legs above the deck.
   x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
