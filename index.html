@@ -220,10 +220,11 @@ function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const b of riverBoats){
-    const k=b.scale*Math.min(1.65,1.65*W/390),span=W+240;
-    const sailing=Math.max(0,time-43-b.delay);
-    const travel=(120+b.phase*W+sailing*b.speed)%span;
+    const k=.9*b.scale*Math.min(1.65,1.65*W/390);
+    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[7]))-2-b.delay);
+    const travel=120+b.phase*W+sailing*b.speed;
     const x=b.dir>0?travel-120:W+120-travel;
+    if(x < -180 || x > W+180)continue;
     const y=shore+(H-shore)*b.lane+Math.sin(time*1.2+b.phase*6)*.7;
     const width=48*k, gold=[255,207,128];
     let reflected=[0,0,0];for(const [bx,by,rad,col,ba] of lights){const fall=Math.exp(-Math.pow((x-bx)/(rad*.8+12),2))*ba;for(let j=0;j<3;j++)reflected[j]+=col[j]*fall;}
