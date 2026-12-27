@@ -185,13 +185,13 @@ function drawGoldenTwinkle(fest){
   if(fest<=0||!ended)return;
   // Show time continues after the soundtrack ends, so the bridge stays alive.
   const elapsed=Math.max(0,time-30.26),reduced=reducedLight.matches;
-  const cycle=elapsed/4.8;
+  const cycle=elapsed/2.6;
   ctx.save();ctx.globalCompositeOperation='screen';
   for(const p of twinklePoints){
-    const wave=reduced?.22:Math.pow(Math.max(0,Math.cos(tau*(cycle-p.lag))),10);
-    const shimmer=reduced?.30:Math.pow(.5+.5*Math.sin(elapsed*1.85+p.phase),5);
-    const a=fest*(.07+.58*wave+.20*shimmer);
-    if(a<.11)continue;
+    const wave=reduced?.22:Math.pow(.5+.5*Math.cos(tau*(cycle-p.lag)),4);
+    const shimmer=reduced?.30:Math.pow(.5+.5*Math.sin(elapsed*3.1+p.phase),5);
+    const a=fest*(.12+.60*wave+.26*shimmer);
+    if(a<.08)continue;
     const size=p.kind==='tower'?5.2:p.kind==='deck'?4.5:3.8;
     spark(p.x,p.y,'*',p.white?twinkleWhite:twinkleGold,a,size);
   }
@@ -201,7 +201,7 @@ function drawGoldenTwinkle(fest){
 const finaleStarGold=[255,221,167],finaleStarWhite=[244,239,225];
 function drawFinaleStars(){
   if(!ended)return;
-  const fade=Math.max(0,Math.min(1,(time-39.7)/3.5));
+  const fade=Math.max(0,Math.min(1,(time-Math.max(...plan.map(cue=>cue[7])))/2.0));
   if(!fade)return;
   const reduced=reducedLight.matches;
   ctx.save();ctx.globalCompositeOperation='screen';
