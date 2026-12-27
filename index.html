@@ -309,7 +309,9 @@ function drawRiverBoats(fest){
     // Broken warm reflections and tapering wake, behind the hull.
     for(let j=0;j<7;j++){
       const yy=y+4*k+j*2.2*k, wobble=Math.sin(time*2.2+j*1.7)*3*k;
-      ctx.fillStyle=rgb(gold,(.12+fest*.16)*(1-j/7));
+      const peak=Math.max(...reflected),mix=Math.min(.38,peak/255*.65);
+      const reflectionColor=gold.map((v,i)=>Math.round(v*(1-mix)+(peak>0?255*reflected[i]/peak:0)*mix));
+      ctx.fillStyle=rgb(reflectionColor,(.12+fest*.16+Math.min(.08,peak/255*.15))*(1-j/7));
       ctx.fillRect(x-width*.32+wobble,yy,width*.64*(1-j*.08),Math.max(1,k));
     }
     for(let j=1;j<=8;j++){
