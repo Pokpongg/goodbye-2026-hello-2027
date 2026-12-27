@@ -225,6 +225,11 @@ function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
   shells.push(b);
 }
 const particlePool=[],reflectionBuffer=[],waterLightBuffer=[];
+const linearCache=new WeakMap();
+const decodeLinear=v=>{const q=v/255;return q<=.04045?q/12.92:Math.pow((q+.055)/1.055,2.4)};
+const encodeLinear=v=>Math.round(255*(v<=.0031308?12.92*v:1.055*Math.pow(Math.min(1,v),1/2.4)-.055));
+function linearColor(col){let c=linearCache.get(col);if(!c){c=col.map(decodeLinear);linearCache.set(col,c)}return c}
+
 function explode(b){fireworkSound(b);let n=Math.floor((W<500?180:235)*b.scale), radius=unit*.28*b.scale, type=b.type, col=b.col;bursts.push({x:b.x,y:b.y,col,t:0,r:radius});for(let j=0;j<n;j++){let a=j/n*tau+rng(-.025,.025),v=radius*rng(.36,1.36),vx=Math.cos(a)*v,vy=Math.sin(a)*v;
   if(type==='ring'){v=radius*rng(.94,1.04);vx=Math.cos(a)*v;vy=Math.sin(a)*v}
   if(type==='heart'){vx=radius*.93*Math.pow(Math.sin(a),3);vy=-radius*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16;vx*=rng(.92,1.05);vy*=rng(.92,1.05)}
@@ -364,7 +369,7 @@ function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='sou
   drawGoldenTwinkle(fest);
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
-  const waterLights=waterLightBuffer;for(let i=0;i<lights.length;i++){const [bx,by,rad,col,ba]=lights[i],r=waterLights[i]||(waterLights[i]=[]);r[0]=bx;r[1]=rad*.8+12;r[2]=col;r[3]=ba*2.8;}waterLights.length=lights.length;
+  const waterLights=waterLightBuffer;for(let i=0;i<lights.length;i++){const [bx,by,rad,col,ba]=lights[i],r=waterLights[i]||(waterLights[i]=[]);r[0]=bx;r[1]=rad*.8+12;r[2]=linearColor(col);r[3]=ba*2.8;}waterLights.length=lights.length;
   // Ripples are ordered by row. Share the wave offset across each scanline.
   let row=-1,offset=0;
   const brightness=1+fest*.8;
@@ -373,12 +378,16 @@ function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='sou
     if(y!==row){row=y;offset=Math.sin(y*.07+time*2)*10}
     const wave=Math.sin(time*3+r[3]+y*.11);
     let a=(r[2]+r[8])*(.57+.43*wave)+r[8]*fest*.65;
-    let rr=86+r[5]*brightness,gg=107+r[6]*brightness,bb=148+r[7]*brightness;
+    let rr=0,gg=0,bb=0,energy=0;
     for(let j=0;j<waterLights.length;j++){
       const l=waterLights[j],dx=(x-l[0]+offset)/l[1],fall=Math.exp(-dx*dx)*l[3],col=l[2];
-      rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95;
+      rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;energy+=fall;a+=fall*.95;
     }
-    ctx.fillStyle='rgba('+Math.min(255,rr)+','+Math.min(255,gg)+','+Math.min(255,bb)+','+Math.min(.96,a)+')';
+    // Mix reflected light in linear RGB, then apply a shared exposure to preserve hue.
+    const mix=1-Math.exp(-energy*2.8);
+    const baseR=Math.min(255,86+r[5]*brightness),baseG=Math.min(255,107+r[6]*brightness),baseB=Math.min(255,148+r[7]*brightness);
+    const inv=energy>0?1/Math.max(energy,rr,gg,bb):0;
+    ctx.fillStyle=energy<.0001?'rgba('+baseR+','+baseG+','+baseB+','+Math.min(.96,a)+')':'rgba('+encodeLinear(decodeLinear(baseR)*(1-mix)+rr*inv*mix)+','+encodeLinear(decodeLinear(baseG)*(1-mix)+gg*inv*mix)+','+encodeLinear(decodeLinear(baseB)*(1-mix)+bb*inv*mix)+','+Math.min(.96,a)+')';
     ctx.fillRect(x+wave*3,y,Math.max(1,r[4]*.7),wave>.65?1.6:1);
   }
   for(let i=0;i<reflectedCount;i++){const [x,y,col,a]=reflected[i];spark(x,y,'-',col,a,6);}
