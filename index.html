@@ -28,7 +28,7 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 <div class="start-screen" id="startScreen"><div><p>BANGKOK · NEW YEAR'S EVE</p><h1>Goodbye, 2026.</h1><p>HELLO, 2027</p><button id="startShow">✦ &nbsp; Start fireworks / เริ่มแสดงพลุ</button><p>♫ &nbsp; Best enjoyed with sound</p></div></div><script>
 (()=>{'use strict';
 const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), end=document.getElementById('ending'), bar=document.getElementById('bar'), play=document.getElementById('play');
-let W,H,D,shore,unit,sky,terrain,stars,ripples,cityLights=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
+let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 let musicWanted=true, musicUnlocked=false;
 let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;const activeSfx=new Set();
@@ -78,6 +78,8 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   let x;[sky,x]=layer();let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#02030a');g.addColorStop(.55,'#080c1d');g.addColorStop(.79,'#151727');g.addColorStop(1,'#03050d');x.fillStyle=g;x.fillRect(0,0,W,H);
   stars=[];for(let i=0;i<Math.min(400,W*H/2700);i++){let sx=rand()*W,sy=rand()*shore*.83,a=.12+rand()*.44;stars.push([sx,sy,a,rand()*6]);x.fillStyle=rgb([171,190,227],a*.7);x.font=(rand()<.1?8:6)+'px monospace';x.fillText(rand()<.09?'+':'.',sx,sy)}
   [terrain,x]=layer();
+  // Half-resolution lighting buffer: mask spill to the existing ASCII skyline.
+  bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
   const deck=shore-H*.035, towerX=W*.39, height=Math.min(H*.35,W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
   cityLights=[];
@@ -121,7 +123,20 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
 const atlas=new Map(); function glyph(char,col){const key=char+col.join();if(atlas.has(key))return atlas.get(key);let a=document.createElement('canvas');a.width=a.height=40;let x=a.getContext('2d');x.font='bold 18px monospace';x.textAlign='center';x.textBaseline='middle';x.shadowColor=rgb(col);x.shadowBlur=12;x.fillStyle=rgb(col);x.fillText(char,20,20);x.shadowBlur=2;x.fillStyle='rgba(255,255,255,.8)';x.fillText(char,20,20);atlas.set(key,a);return a}
 function spark(x,y,ch,col,a,size){if(a<.035)return;ctx.globalAlpha=a;const s=size*2.8;ctx.drawImage(glyph(ch,col),x-s/2,y-s/2,s,s)}
 const plan=[[.3,.32,.34,0,'peony',.75],[2.7,.68,.29,1,'ring',.95],[5.1,.46,.26,3,'chrysanthemum',1.14],[7.4,.22,.39,2,'heart',.88],[9.1,.78,.32,4,'willow',1.12],[11.0,.48,.20,1,'chrysanthemum',1.23],[12.2,.15,.26,3,'ring',.82],[12.8,.84,.24,0,'peony',.9],[14.7,.31,.33,4,'chrysanthemum',1],[15.3,.66,.30,5,'peony',.95],[17.5,.49,.24,3,'willow',1.37],[19.0,.18,.27,2,'peony',.93],[19.6,.81,.28,1,'ring',1],[21.4,.48,.33,2,'heart',1.09],[23,.19,.25,3,'chrysanthemum',.95],[23.3,.80,.28,4,'willow',1],[24.1,.51,.20,1,'chrysanthemum',1.32],[26,.12,.36,0,'peony',1],[26.4,.86,.34,2,'peony',1],[27,.31,.23,5,'ring',1.1],[27.3,.69,.21,4,'chrysanthemum',1.1],[28.6,.50,.28,3,'chrysanthemum',1.48],[29.2,.15,.28,1,'willow',.91],[29.4,.85,.26,0,'willow',.96],[28.9,0.35,0.34,2,"peony",0.85],[29.15,0.65,0.31,5,"ring",0.9],[29.41,0.12,0.23,3,"chrysanthemum",1],[29.62,0.88,0.22,3,"chrysanthemum",1],[29.84,0.42,0.19,4,"peony",1],[30,0.58,0.19,1,"peony",1],[30.17,0.25,0.34,0,"ring",0.85],[30.34,0.75,0.34,2,"ring",0.85],[30.56,0.1,0.3,1,"peony",0.8],[30.73,0.9,0.3,5,"peony",0.8],[30.9,0.33,0.24,3,"willow",1.15],[30.9,0.67,0.24,3,"willow",1.15],[31.11,0.18,0.33,2,"chrysanthemum",0.9],[31.11,0.82,0.33,4,"chrysanthemum",0.9],[31.28,0.5,0.19,3,"chrysanthemum",1.5],[31.53,0.28,0.26,0,"peony",1],[31.53,0.72,0.26,1,"peony",1],[31.7,0.5,0.29,3,"willow",1.5],[35.2,0.16,0.29,3,"chrysanthemum",1.15,true],[35.2,0.84,0.29,3,"chrysanthemum",1.15,true]].map(a=>[a[6]?34.1:a[0]*.89,...a.slice(1)]).sort((a,b)=>a[0]-b[0]);
-function launch(fx,fy,ci,kind,scale,instant=false){let b={x:fx*W,y:fy*H,col:colors[ci],type:kind,scale,t:0,life:instant?1.05:rng(.8,1.24),sx:fx*W+rng(-20,20),sy:shore};shells.push(b)}
+// Musical accents measured from the existing orchestra.mp3 (spectral onset analysis).
+// Preserve the original launch cues; only adjust ascent duration by at most 0.20 s.
+// The dense finale uses a gentler correction, and the last two shells stay untouched.
+const accents=new Map([[0.267,1.107],[2.403,3.322],[4.539,5.559],[6.586,7.606],[8.099,9.153],[9.79,10.87],[10.858,11.876],[11.392,12.231],[13.083,14.05],[13.617,14.608],[15.575,16.508],[16.91,17.95],[17.444,18.54],[19.046,20.003],[20.47,21.455],[20.737,21.75],[21.449,22.481],[23.14,24.107],[23.496,24.584],[24.03,25.123],[24.297,25.244],[25.454,26.423],[25.721,26.707],[25.9435,26.971],[25.988,26.971],[26.166,27.164],[26.1749,27.164],[26.3618,27.307],[26.5576,27.54],[26.7,27.764],[26.8513,27.896],[27.0026,28.119],[27.1984,28.323],[27.3497,28.323],[27.501,28.495],[27.6879,28.658],[27.8392,28.83],[28.0617,29.166],[28.213,29.166]]);
+for(const cue of plan){
+  const t=cue[0],natural=t+1.02,accent=accents.get(Math.round(t*10000)/10000)??natural;
+  cue[7]=cue[6]?t+1.05:natural+(accent-natural)*(t>=25.4?.55:1);
+}
+function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
+  const b={x:fx*W,y:fy*H,col:colors[ci],type:kind,scale,t:0,
+    life:startAt===null?(instant?1.05:rng(.8,1.24)):burstAt-startAt,
+    startAt,sx:fx*W+rng(-20,20),sy:shore};
+  shells.push(b);
+}
 function explode(b){fireworkSound(b);let n=Math.floor((W<500?180:235)*b.scale), radius=unit*.28*b.scale, type=b.type, col=b.col;bursts.push({x:b.x,y:b.y,col,t:0,r:radius});for(let j=0;j<n;j++){let a=j/n*tau+rng(-.025,.025),v=radius*rng(.36,1.36),vx=Math.cos(a)*v,vy=Math.sin(a)*v;
   if(type==='ring'){v=radius*rng(.94,1.04);vx=Math.cos(a)*v;vy=Math.sin(a)*v}
   if(type==='heart'){vx=radius*.93*Math.pow(Math.sin(a),3);vy=-radius*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16;vx*=rng(.92,1.05);vy*=rng(.92,1.05)}
@@ -130,10 +145,31 @@ function explode(b){fireworkSound(b);let n=Math.floor((W<500?180:235)*b.scale), 
   particles.push({x:b.x,y:b.y,vx,vy,col,life:rng(type==='willow'?2.7:1.8,type==='willow'?4.25:3.2),age:0,size:rng(5.8,8.6)*(W<480?.92:1),ch:choice(['*','+','x','o','.','*']),type,tw:rng(0,tau)});
 }}
 function lightAt(x,y,r,col,a){let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,rgb(col,a));g.addColorStop(1,rgb(col,0));ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
+const reducedLight=window.matchMedia('(prefers-reduced-motion: reduce)');
+function illuminateBridge(){
+  if(!bursts.length||reducedLight.matches)return;
+  const x=bridgeCtx;
+  x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);
+  // Select only the strongest overlapping bursts to bound work during the finale.
+  const hits=bursts.map(b=>({b,a:(1-Math.exp(-b.t*24))*Math.exp(-b.t*2.8)}))
+    .filter(h=>h.a>.025).sort((a,b)=>b.a*b.b.r-a.a*a.b.r).slice(0,5);
+  if(!hits.length)return;
+  x.globalCompositeOperation='screen';
+  for(const {b,a} of hits){
+    const r=Math.max(b.r*2.8,H*.37),cy=b.y+H*.10;
+    const g=x.createRadialGradient(b.x,cy,0,b.x,cy,r);
+    g.addColorStop(0,rgb(b.col,a*.42));g.addColorStop(.5,rgb(b.col,a*.25));g.addColorStop(1,rgb(b.col,0));
+    x.fillStyle=g;x.fillRect(b.x-r,cy-r,r*2,r*2);
+  }
+  // Only actual bridge cables, pylon and skyline receive this directional light.
+  x.globalCompositeOperation='destination-in';x.drawImage(terrain,0,0,W,H);
+  x.globalCompositeOperation='source-over';
+  ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.92;ctx.drawImage(bridgeLight,0,0,W,H);ctx.restore();
+}
 function draw(dt){ctx.globalAlpha=1;ctx.drawImage(sky,0,0,W,H);lights=[];
   for(const b of bursts){b.t+=dt;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
-  for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t+=dt;let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
-  ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();
+  for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t=b.startAt===null?b.t+dt:Math.max(0,time-b.startAt);let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
+  ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();illuminateBridge();
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
   for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R,gg=107+G,bb=148+B;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
@@ -144,7 +180,11 @@ function draw(dt){ctx.globalAlpha=1;ctx.drawImage(sky,0,0,W,H);lights=[];
     if(p.age<2.4&&i%4===0){let yy=shore+(shore-p.y)*.22;if(yy<H){let xx=p.x+Math.sin(yy*.15+time*4)*12;spark(xx,yy,'-',p.col,a*.45,6)}}
   }ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
 }
-function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){time+=dt;if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended)time=Math.max(time,music.currentTime);while(idx<plan.length&&time>=plan[idx][0]){const [,x,y,col,type,size,instant]=plan[idx++];launch(x,y,col,type,size,instant)} if(time>=30.26&&!ended){ended=true;end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){// Follow the soundtrack clock while audible; use animation time if muted or unavailable.
+  if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
+    time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
+  }else time+=dt;
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
 function reset(){clearSfx();time=0;idx=0;ended=false;particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=async()=>{document.body.classList.add('immersive');try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){/* iPhone uses immersive viewport fallback */}};
