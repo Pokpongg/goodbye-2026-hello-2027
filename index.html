@@ -215,7 +215,7 @@ function drawFinaleStars(){
   ctx.restore();
 }
 // Three small sightseeing boats, with independent river lanes and looping wakes.
-const riverBoats=[{lane:.16,dir:1,phase:.19,speed:12,scale:.65,delay:0},{lane:.25,dir:-1,phase:.19,speed:14,scale:.68,delay:.65},{lane:.44,dir:-1,phase:.68,speed:17,scale:.91,delay:1.2},{lane:.56,dir:1,phase:.73,speed:16,scale:.96,delay:1.8},{lane:.79,dir:1,phase:.46,speed:20,scale:1.18,delay:2.4}];
+const riverBoats=[{lane:.16,dir:1,phase:.19,speed:12,scale:.65,delay:0},{lane:.25,dir:-1,phase:.19,speed:14,scale:.68,delay:.65},{lane:.44,dir:-1,phase:.78,speed:17,scale:.91,delay:1.2},{lane:.56,dir:1,phase:.73,speed:16,scale:.96,delay:1.8},{lane:.79,dir:1,phase:.46,speed:20,scale:1.18,delay:2.4}];
 function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -249,7 +249,20 @@ function drawRiverBoats(fest){
   }
   ctx.restore();
 }
-function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);drawFinaleStars();lights=[];
+function drawShootingStar(){
+  const p=(time-40)/2;
+  if(p<0||p>=1||reducedLight.matches)return;
+  const x=W*(.86-.58*p),y=H*(.12+.18*p);
+  const a=Math.min(1,p*12)*(1-Math.pow(p,3));
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(let j=18;j>=1;j--){
+    const q=j/18;
+    spark(x+W*.14*q,y-H*.044*q,'-', [255,221,167],a*(1-q)*.72,4);
+  }
+  spark(x,y,'*',[255,245,219],a,8);
+  ctx.restore();
+}
+function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);drawFinaleStars();drawShootingStar();lights=[];
   for(const b of bursts){b.t+=dt;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
   for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t=b.startAt===null?b.t+dt:Math.max(0,time-b.startAt);let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
   ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();illuminateBridge();
