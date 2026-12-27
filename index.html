@@ -51,32 +51,43 @@ let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;const activeSfx=n
 const sfxBytes=fetch('firework.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 music.volume=.88;music.muted=false;
 let nightBuffer,nightSource,nightGain,nightLoading=false,nightRetry=0;
-// Silent Night, opening phrase (Mohr autograph, c. 1820), transposed to G.
-let nightIntroPlayed=false;
-function nightChimes(now){
-  function tone(note,beat,level){
-    const start=now+.08+beat*.57;
-    for(const [ratio,weight,tail] of [[1,1,3.2],[2.002,.18,1.6],[3.01,.045,.8]]){
-      const osc=sfxCtx.createOscillator(),env=sfxCtx.createGain();
-      osc.frequency.value=440*2**((note-69)/12)*ratio;
-      env.gain.setValueAtTime(0,start);
-      env.gain.linearRampToValueAtTime(level*weight,start+.035);
-      env.gain.exponentialRampToValueAtTime(.00001,start+tail);
-      osc.connect(env);
-      env.connect(nightGain);
-      osc.start(start);
-      osc.stop(start+tail+.02);
+// Silent Night (Mohr autograph, c. 1820). Render soft strings into the
+// orchestra's own 60-second loop so pause, gain and loop boundaries match.
+async function blendNight(buffer){
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!Offline)return buffer;
+  const ctx=new Offline(buffer.numberOfChannels,buffer.length,buffer.sampleRate);
+  const bed=ctx.createBufferSource();
+  bed.buffer=buffer;
+  bed.connect(ctx.destination);
+  bed.start();
+  const wave=ctx.createPeriodicWave(new Float32Array(7),
+    new Float32Array([0,1,.42,.24,.14,.065,.035]));
+  function strings(note,start,length,level){
+    const env=ctx.createGain(),end=start+length;
+    env.gain.setValueAtTime(0,start);
+    env.gain.linearRampToValueAtTime(level,start+Math.min(.38,length*.42));
+    env.gain.linearRampToValueAtTime(level*.8,end);
+    env.gain.exponentialRampToValueAtTime(.00001,end+1.45);
+    env.connect(ctx.destination);
+    for(const cents of [-5,0,5]){
+      const voice=ctx.createOscillator();
+      voice.setPeriodicWave(wave);
+      voice.frequency.value=440*2**((note-69+cents/100)/12);
+      voice.connect(env);
+      voice.start(start);
+      voice.stop(end+1.5);
     }
   }
-  for(const b of [0,6]){
-    tone(43,b,.057);
-    tone(55,b+.5,.038);
-    tone(59,b+2,.029);
-    tone(74,b,.135);
-    tone(76,b+1.5,.096);
-    tone(74,b+2,.108);
-    tone(71,b+3,.115);
+  // Two statements over the sustained G harmony, with a lower answer.
+  for(const [start,octave,level] of [[.4,0,.021],[32,-12,.024]]){
+    for(const bar of [0,8]){
+      for(const [beat,note,len,accent] of [[0,74,1.5,1],[1.5,76,.5,.84],[2,74,1,.9],[3,71,2.7,.78]]){
+        strings(note+octave,start+bar+beat*4/3,len*4/3,level*accent);
+      }
+    }
   }
+  return ctx.startRendering();
 }
 function syncNight(){
   if(!musicWanted||paused||time<duration+2){
@@ -88,22 +99,12 @@ function syncNight(){
   nightSource.buffer=nightBuffer;
   nightSource.loop=true;
   nightGain=sfxCtx.createGain();
-  const bed=sfxCtx.createGain();
-  nightSource.connect(bed);
-  bed.connect(nightGain);
+  nightSource.connect(nightGain);
   nightGain.connect(sfxCtx.destination);
   const now=sfxCtx.currentTime;
   nightGain.gain.setValueAtTime(0,now);
-  const intro=!nightIntroPlayed;
-  nightIntroPlayed=true;
-  nightGain.gain.linearRampToValueAtTime(.32,now+(intro ? .15 : 3));
-  if(intro)nightChimes(now);
-  const begin=now+(intro?5.25:0);
-  if(intro){
-    bed.gain.setValueAtTime(0,begin);
-    bed.gain.linearRampToValueAtTime(1,begin+3);
-  }
-  nightSource.start(begin);
+  nightGain.gain.linearRampToValueAtTime(.32,now+3);
+  nightSource.start();
 }
 async function loadNight(){
   if(nightLoading||nightBuffer||performance.now()<nightRetry)return;
@@ -111,7 +112,8 @@ async function loadNight(){
   try{
     const res=await fetch('night.mp3');
     if(!res.ok)throw Error(res.status);
-    nightBuffer=await sfxCtx.decodeAudioData(await res.arrayBuffer());
+    const decoded=await sfxCtx.decodeAudioData(await res.arrayBuffer());
+    nightBuffer=await blendNight(decoded).catch(()=>decoded);
     syncNight();
   }catch(e){nightRetry=performance.now()+10000}
   finally{nightLoading=false}
@@ -482,7 +484,7 @@ function frame(now){
     for(const b of bursts)b.t+=jump;
   }
   while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];if(catchUp&&burstAt<=time)continue;launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=duration+2&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=nextAmbient){const r=Math.random();if(r<.29){const n=4+Math.floor(Math.random()*5),step=rng(.18,.38);for(let j=0;j<n;j++)ambientVolley.push(time+j*step);nextAmbient=time+(n-1)*step+rng(3,8);}else{const n=r<.50?1:r<.76?2:3;for(let j=0;j<n;j++)ambientVolley.push(time);nextAmbient=time+rng(3,8);}}while(ambientVolley.length&&time>=ambientVolley[0]){ambientVolley.shift();launch(rng(.15,.85),rng(.16,.42),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum','willow']),rng(.4,.75),true);}if(time>=42&&!document.body.classList.contains('show-complete')){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt,catchUp?0:elapsed);if(time<duration||bar.style.width!=='100%')bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){nightIntroPlayed=false;document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];riverBoats=resetBoats();clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];particlePool.length=0;reflectionBuffer.length=0;waterLightBuffer.length=0;bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];riverBoats=resetBoats();clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];particlePool.length=0;reflectionBuffer.length=0;waterLightBuffer.length=0;bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>{if(request&&!(/iPhone|iPod/i.test(navigator.userAgent)))document.body.classList.add('fullscreen-fallback');else document.body.classList.remove('fullscreen-fallback');};if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
