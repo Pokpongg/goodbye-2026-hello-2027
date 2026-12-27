@@ -215,6 +215,15 @@ for(const [x,y,col] of [[.19,.34,2],[.39,.19,1],[.63,.23,2],[.83,.36,5]])choreog
 for(let i=plan.length-1;i>=0;i--)if(plan[i][7]>=11.8&&plan[i][0]<25.4)plan.splice(i,1);
 for(let i=0;i<5;i++)choreography.push([33.25,.12+i*.19,.49,i%2?0:3,'chrysanthemum',.65]);
 for(const [burst,x,y,col,kind,size] of choreography)plan.push([burst-1.05,x,y,col,kind,size,false,burst]);
+// Align the dense finale to the previously measured orchestral accents.
+// Keep ascent durations, shell count, positions and the closing pair intact.
+const finaleBeats=[...new Set(accents.values())].filter(t=>t>=26.4&&t<=29.2);
+for(const cue of plan){
+  if(cue[0]<25.4||cue[0]>29||cue[6])continue;
+  const beat=finaleBeats.reduce((best,t)=>Math.abs(t-cue[7])<Math.abs(best-cue[7])?t:best,finaleBeats[0]);
+  const shift=beat-cue[7];
+  if(Math.abs(shift)<=.32){cue[0]+=shift;cue[7]=beat;}
+}
 plan.sort((a,b)=>a[0]-b[0]);
 const lastBurstTime=Math.max(...plan.map(cue=>cue[7]));
 function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
@@ -351,6 +360,19 @@ function drawShootingStar(){
   spark(x,y,'*',meteorWhite,a,8);
   ctx.restore();
 }
+function drawMeteorReflection(){
+  const p=(time-40)/2;
+  if(p<0||p>=1||reducedLight.matches)return;
+  const x=W*(.86-.79*p), y=(parseFloat(end.style.getPropertyValue('--greeting-top'))||H*.29)+H*.18*(p-(.86-.5)/.79);
+  const a=Math.min(1,p*12)*(1-Math.pow(p,3));
+  ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
+  for(let j=12;j>=0;j--){
+    const q=j/12, yy=shore+(shore-y+H*.044*q)*.22;
+    const xx=x+W*.14*q+Math.sin(yy*.15+time*4+j*.7)*5;
+    spark(xx,yy,'-',finaleStarGold,a*.15*(1-q*.85),j===0?6:4);
+  }
+  ctx.restore();
+}
 function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);drawFinaleStars();drawShootingStar();lights.length=0;
   for(const b of bursts){b.t+=elapsed;if(b.t>=4.5)continue;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
   for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t=b.startAt===null?b.t+dt:Math.max(0,time-b.startAt);let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
@@ -392,6 +414,8 @@ function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='sou
   }
   for(let i=0;i<reflectedCount;i++){const [x,y,col,a]=reflected[i];spark(x,y,'-',col,a,6);}
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  // A faint, broken reflection of the meteor, behind the boats.
+  drawMeteorReflection();
   // Boats occlude both ripple lighting and reflected firework particles.
   drawRiverBoats(fest);
   ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
