@@ -20,12 +20,12 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 </head>
 <body class="waiting">
 <canvas id="scene" aria-label="Animated ASCII fireworks over the illuminated Rama VIII Bridge and Chao Phraya River in Bangkok"></canvas>
-<header><strong>BANGKOK &nbsp; / &nbsp; กรุงเทพฯ</strong><span>GOODBYE 2026 · HELLO 2027</span></header>
+<header><strong>BANGKOK &nbsp; / &nbsp; กรุงเทพฯ</strong><span id="showTitle">GOODBYE 2026</span></header>
 <div class="end" id="ending" aria-live="polite" aria-hidden="true"><p class="small">GOODBYE, 2026</p><h1>Hello, 2027.</h1><p>Let the past be a memory.<br>Here's to new beginnings.</p><p class="last">HAPPY NEW YEAR ✦</p></div>
 <audio id="music" src="orchestra.mp3" preload="auto" playsinline webkit-playsinline></audio><div class="controls" aria-label="Playback controls"><button id="musicToggle" aria-label="Enable sound">♫ &nbsp; Sound</button><button id="play" aria-label="Pause fireworks">Ⅱ &nbsp; Pause</button><button id="replay" aria-label="Replay fireworks">↻ &nbsp; Replay</button><button id="full" aria-label="Fullscreen">⛶ &nbsp; Fullscreen</button></div>
 <button class="exit" id="exit" aria-label="Exit fullscreen">×</button>
 <div class="progress" aria-hidden="true"><i id="bar"></i></div>
-<div class="start-screen" id="startScreen"><div><p>BANGKOK · NEW YEAR'S EVE</p><h1>Goodbye, 2026.</h1><p>HELLO, 2027</p><button id="startShow">✦ &nbsp; Start fireworks / เริ่มแสดงพลุ</button><p>♫ &nbsp; Best enjoyed with sound</p></div></div><script>
+<div class="start-screen" id="startScreen"><div><p>BANGKOK · NEW YEAR'S EVE</p><h1>Goodbye, 2026.</h1><button id="startShow">✦ &nbsp; Start fireworks / เริ่มแสดงพลุ</button><p>♫ &nbsp; Best enjoyed with sound</p></div></div><script>
 (()=>{'use strict';
 const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), end=document.getElementById('ending'), bar=document.getElementById('bar'), play=document.getElementById('play');
 let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
@@ -186,8 +186,8 @@ function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!pau
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
-  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){clearSfx();time=0;idx=0;ended=false;particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){clearSfx();time=0;idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=async()=>{document.body.classList.add('immersive');try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){/* iPhone uses immersive viewport fallback */}};
 const leave=async()=>{document.body.classList.remove('immersive');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
