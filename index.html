@@ -221,11 +221,13 @@ function drawRiverBoats(fest){
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const b of riverBoats){
     const k=b.scale*Math.min(1.65,1.65*W/390),span=W+240;
-    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[0]))-b.delay);
+    const sailing=Math.max(0,time-43-b.delay);
     const travel=(120+b.phase*W+sailing*b.speed)%span;
     const x=b.dir>0?travel-120:W+120-travel;
     const y=shore+(H-shore)*b.lane+Math.sin(time*1.2+b.phase*6)*.7;
     const width=48*k, gold=[255,207,128];
+    let reflected=[0,0,0];for(const [bx,by,rad,col,ba] of lights){const fall=Math.exp(-Math.pow((x-bx)/(rad*.8+12),2))*ba;for(let j=0;j<3;j++)reflected[j]+=col[j]*fall;}
+    const lit=(base,strength)=>base.map((v,j)=>Math.min(255,v+reflected[j]*strength));
     // Broken warm reflections and tapering wake, behind the hull.
     for(let j=0;j<7;j++){
       const yy=y+4*k+j*2.2*k, wobble=Math.sin(time*2.2+j*1.7)*3*k;
@@ -238,9 +240,9 @@ function drawRiverBoats(fest){
       ctx.fillRect(xx,y+2*k+Math.sin(time*2+j)*k,4*k,1);
       ctx.fillRect(xx,y+4*k+j*.5*k,3*k,1);
     }
-    ctx.fillStyle='#090d17';ctx.beginPath();ctx.moveTo(x-width*.55,y-1*k);ctx.lineTo(x+width*.55,y-1*k);ctx.lineTo(x+width*.37,y+4*k);ctx.lineTo(x-width*.40,y+4*k);ctx.closePath();ctx.fill();
-    ctx.fillStyle=rgb([172,133,88],.85);ctx.fillRect(x-width*.45,y,width*.9,1);
-    ctx.fillStyle='#151923';ctx.fillRect(x-width*.31,y-8*k,width*.62,7*k);
+    ctx.fillStyle=rgb(lit([9,13,23],.32),1);ctx.beginPath();ctx.moveTo(x-width*.55,y-1*k);ctx.lineTo(x+width*.55,y-1*k);ctx.lineTo(x+width*.37,y+4*k);ctx.lineTo(x-width*.40,y+4*k);ctx.closePath();ctx.fill();
+    ctx.fillStyle=rgb(lit([172,133,88],.85),.85);ctx.fillRect(x-width*.45,y,width*.9,1);
+    ctx.fillStyle=rgb(lit([21,25,35],.48),1);ctx.fillRect(x-width*.31,y-8*k,width*.62,7*k);
     ctx.fillStyle=rgb(gold,.55+fest*.4);ctx.fillRect(x-width*.35,y-8*k,width*.70,1);
     ctx.font=Math.max(5,7*k)+'px monospace';
     for(let j=-2;j<=2;j++){ctx.fillStyle=rgb(gold,.48+fest*.45);ctx.fillText(':',x+j*5*k,y-4*k);}
