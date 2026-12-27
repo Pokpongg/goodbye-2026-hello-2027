@@ -165,8 +165,8 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   // Tall single golden pylon, asymmetric cable fan to each bank.
   const leg=height*.087, body=height*.036, merge=top+height*.65;
   for(let side of [-1,1]){
-    const count=side<0?20:34, reach=side<0?towerX-W*.02:W*.98-towerX;
-    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
+    const count=28, mainReach=Math.min(W*.98-towerX,(towerX-W*.02)*300/175), reach=side<0?mainReach*175/300:mainReach;
+    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=side<0?top+height*(.07+(1-q)*.60):top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
   }
   // Tower silhouette, splitting into two legs above the deck.
   x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
