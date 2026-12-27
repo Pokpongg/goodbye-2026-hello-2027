@@ -60,7 +60,7 @@ const sfxBytes=fetch('firework.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()
 music.volume=.88;music.muted=false;
 let nightBuffer,nightSource,nightGain,nightLoading=false,nightRetry=0;
 function syncNight(){
-  if(!musicWanted||paused||time<45){
+  if(!musicWanted||paused||time<duration+2){
     if(nightSource){nightSource.stop();nightSource.disconnect();nightGain.disconnect();nightSource=null}
     return;
   }
@@ -73,7 +73,7 @@ function syncNight(){
   nightGain.connect(sfxCtx.destination);
   const now=sfxCtx.currentTime;
   nightGain.gain.setValueAtTime(0,now);
-  nightGain.gain.linearRampToValueAtTime(.32,now+5);
+  nightGain.gain.linearRampToValueAtTime(.32,now+3);
   nightSource.start();
 }
 async function loadNight(){
@@ -99,7 +99,7 @@ function prepareSfx(){
 function clearSfx(){syncNight();for(const src of activeSfx){try{src.stop()}catch(e){}}activeSfx.clear()}
 function fireworkSound(b){
   if(!musicWanted||paused||!sfxBuffer||!sfxCtx||sfxCtx.state!=='running')return;
-  try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;gain.gain.value=(.58+Math.min(b.scale,1.4)*.10)/Math.max(1,Math.sqrt(activeSfx.size));src.connect(gain);
+  try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;gain.gain.value=(time>=45?.5:1)*(.58+Math.min(b.scale,1.4)*.10)/Math.max(1,Math.sqrt(activeSfx.size));src.connect(gain);
   if(sfxCtx.createStereoPanner){const pan=sfxCtx.createStereoPanner();pan.pan.value=Math.max(-.65,Math.min(.65,(b.x/W-.5)*1.3));gain.connect(pan);pan.connect(sfxMaster)}else gain.connect(sfxMaster);
   activeSfx.add(src);src.onended=()=>{activeSfx.delete(src);src.disconnect();gain.disconnect()};src.start()}catch(e){}
 }
@@ -121,6 +121,7 @@ for(const event of ['pointerdown','pointerup','touchend','click','keydown','whee
 }
 music.addEventListener('playing',()=>{musicUnlocked=true;musicUI()});
 window.addEventListener('pageshow',()=>{if(!musicUnlocked&&musicWanted&&!paused)syncMusic()});
+let nextAmbient=45;
 const tau=Math.PI*2, duration=37, colors=[[255,198,148],[150,206,255],[253,124,169],[255,238,185],[191,173,255],[135,241,214]];
 const rng=(a,b)=>a+Math.random()*(b-a), choice=a=>a[Math.floor(Math.random()*a.length)], rgb=(v,a=1)=>'rgba('+v.join(',')+','+Math.max(0,Math.min(1,a))+')';
 let seed=42;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
@@ -363,8 +364,8 @@ function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!pau
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
-  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=45&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=42){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=duration+2&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=nextAmbient){const r=Math.random(),n=r<.65?1:r<.90?2:3;for(let j=0;j<n;j++)launch(rng(.15,.85),rng(.16,.42),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum','willow']),rng(.4,.75),true);nextAmbient=time+rng(3,8);}if(time>=42){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>{if(request&&!(/iPhone|iPod/i.test(navigator.userAgent)))document.body.classList.add('fullscreen-fallback');else document.body.classList.remove('fullscreen-fallback');};if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
