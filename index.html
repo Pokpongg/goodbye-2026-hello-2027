@@ -127,7 +127,7 @@ function prepareSfx(){
     loadNight();if(!sfxBuffer&&!sfxLoading){sfxLoading=true;sfxBytes.then(bytes=>{if(!bytes)return null;return sfxCtx.decodeAudioData(bytes.slice(0))}).then(buffer=>{if(buffer)sfxBuffer=buffer}).catch(()=>{}).finally(()=>{sfxLoading=false})}
   }catch(e){}
 }
-function clearSfx(){syncNight();for(const src of activeSfx){try{src.stop()}catch(e){}}activeSfx.clear()}
+function clearSfx(){stopMainStrings();syncNight();for(const src of activeSfx){try{src.stop()}catch(e){}}activeSfx.clear()}
 function fireworkSound(b){
   if(!musicWanted||paused||!sfxBuffer||!sfxCtx||sfxCtx.state!=='running')return;
   try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;gain.gain.value=(time>=45?.5:1)*(.58+Math.min(b.scale,1.4)*.10)/Math.max(1,Math.sqrt(activeSfx.size));src.connect(gain);
@@ -465,9 +465,62 @@ function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='sou
   drawRiverBoats(fest);
   ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
 }
+// Silent Night, Mohr autograph (c. 1820), closing high phrase in G.
+// Follow the media clock so a stall or replay cannot leave strings running.
+let mainStrings=null;
+function stopMainStrings(){
+  if(!mainStrings)return;
+  const {bus,voices}=mainStrings,now=sfxCtx.currentTime;
+  bus.gain.setTargetAtTime(0,now,.008);
+  for(const voice of voices)voice.stop(now+.05);
+  mainStrings=null;
+}
+for(const event of ['pause','waiting','seeking','ended'])music.addEventListener(event,stopMainStrings);
+function followMainStrings(){
+  const t=music.currentTime;
+  if(!musicWanted||paused||music.paused||music.readyState<3||!sfxCtx||
+     sfxCtx.state!=='running'||t<26.7||t>=34.6){
+    stopMainStrings();
+    return;
+  }
+  const origin=sfxCtx.currentTime-t;
+  if(mainStrings&&Math.abs(mainStrings.origin-origin)<.16)return;
+  stopMainStrings();
+  const bus=sfxCtx.createGain(),voices=[];
+  mainStrings={bus,voices,origin};
+  bus.connect(sfxCtx.destination);
+  const wave=sfxCtx.createPeriodicWave(new Float32Array(7),
+    new Float32Array([0,1,.47,.28,.15,.08,.04]));
+  const phrase=[
+    [27.42,74,.48,.033],[27.92,74,.28,.038],[28.22,78,.31,.046],
+    [28.55,76,.49,.042],[29.06,74,.27,.035],[29.35,71,.27,.030],
+    [29.64,72,.73,.032],[30.39,71,.39,.023],[30.80,69,.56,.020],
+    [31.38,66,.55,.016],[31.96,67,1.42,.014]
+  ];
+  for(const [at,key,len,level] of phrase){
+    if(at+len-t<.04)continue;
+    const start=origin+Math.max(t,at),end=origin+at+len;
+    const env=sfxCtx.createGain();
+    env.gain.setValueAtTime(0,start);
+    env.gain.linearRampToValueAtTime(level,start+Math.min(.16,(end-start)*.45));
+    env.gain.linearRampToValueAtTime(level*.76,end);
+    env.gain.exponentialRampToValueAtTime(.00001,end+(key===67?1.1:.48));
+    env.connect(bus);
+    for(const cents of [-4,4,-1200]){
+      const v=sfxCtx.createOscillator();
+      v.setPeriodicWave(wave);
+      v.frequency.value=440*2**((key-69+cents/100)/12);
+      v.connect(env);
+      v.start(start);
+      v.stop(end+(key===67?1.15:.5));
+      voices.push(v);
+    }
+  }
+}
 function frame(now){
   if(document.hidden){resuming=true;raf=requestAnimationFrame(frame);return}
   const elapsed=prev?Math.max(0,(now-prev)/1000):0;let dt=Math.min(.12,elapsed);prev=now;if(!paused){
+  followMainStrings();
   const before=time;
   // Follow the soundtrack clock while audible; use animation time if muted or unavailable.
   if(musicWanted&&musicUnlocked&&music.ended&&time<duration){
