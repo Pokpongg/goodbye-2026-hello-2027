@@ -225,12 +225,13 @@ function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
     startAt,sx:fx*W+rng(-20,20),sy:shore};
   shells.push(b);
 }
+const particlePool=[],reflectionBuffer=[],waterLightBuffer=[];
 function explode(b){fireworkSound(b);let n=Math.floor((W<500?180:235)*b.scale), radius=unit*.28*b.scale, type=b.type, col=b.col;bursts.push({x:b.x,y:b.y,col,t:0,r:radius});for(let j=0;j<n;j++){let a=j/n*tau+rng(-.025,.025),v=radius*rng(.36,1.36),vx=Math.cos(a)*v,vy=Math.sin(a)*v;
   if(type==='ring'){v=radius*rng(.94,1.04);vx=Math.cos(a)*v;vy=Math.sin(a)*v}
   if(type==='heart'){vx=radius*.93*Math.pow(Math.sin(a),3);vy=-radius*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16;vx*=rng(.92,1.05);vy*=rng(.92,1.05)}
   if(type==='willow'){vx*=.93;vy*=.88}
   if(type==='chrysanthemum'&&j%4===0){vx*=.54;vy*=.54}
-  particles.push({x:b.x,y:b.y,vx,vy,col,life:rng(type==='willow'?2.7:1.8,type==='willow'?4.25:3.2),age:0,size:rng(5.8,8.6)*(W<480?.92:1),ch:choice(['*','+','x','o','.','*']),type,tw:rng(0,tau)});
+  const p=particlePool.pop()||{};p.x=b.x;p.y=b.y;p.vx=vx;p.vy=vy;p.col=col;p.life=rng(type==='willow'?2.7:1.8,type==='willow'?4.25:3.2);p.age=0;p.size=rng(5.8,8.6)*(W<480?.92:1);p.ch=choice(['*','+','x','o','.','*']);p.type=type;p.tw=rng(0,tau);particles.push(p);
 }}
 function lightAt(x,y,r,col,a){let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,rgb(col,a));g.addColorStop(1,rgb(col,0));ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
 const reducedLight=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -346,36 +347,37 @@ function drawShootingStar(){
   spark(x,y,'*',[255,245,219],a,8);
   ctx.restore();
 }
-function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);drawFinaleStars();drawShootingStar();lights=[];
-  for(const b of bursts){b.t+=dt;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
+function draw(dt,elapsed=dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);drawFinaleStars();drawShootingStar();lights.length=0;
+  for(const b of bursts){b.t+=elapsed;if(b.t>=4.5)continue;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
   for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t=b.startAt===null?b.t+dt:Math.max(0,time-b.startAt);let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
-  const reflected=[],dragWillow=Math.exp(-dt*.63),dragOther=Math.exp(-dt*.78),gravity=unit*.083*dt;
-  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.age+=dt;if(p.age>=p.life){particles.splice(i,1);continue}const friction=p.type==='willow'?dragWillow:dragOther;p.vx*=friction;p.vy=p.vy*friction+gravity;p.x+=p.vx*dt;p.y+=p.vy*dt;let f=Math.pow(1-p.age/p.life,.67),tw=.70+.30*Math.sin(p.tw+time*17),a=f*tw;if(p.y>shore-2)continue;
+  const reflected=reflectionBuffer;let reflectedCount=0;const dragWillow=Math.exp(-dt*.63),dragOther=Math.exp(-dt*.78),gravity=unit*.083*dt;
+  let dead=0;for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.age+=elapsed;if(p.age>=p.life){if(particlePool.length<8192)particlePool.push(p);particles[i]=null;dead++;continue}const friction=p.type==='willow'?dragWillow:dragOther;p.vx*=friction;p.vy=p.vy*friction+gravity;p.x+=p.vx*dt;p.y+=p.vy*dt;let f=Math.pow(1-p.age/p.life,.67),tw=.70+.30*Math.sin(p.tw+time*17),a=f*tw;if(p.y>shore-2)continue;
     const angle=Math.atan2(p.vy,p.vx),ch=Math.abs(Math.cos(angle))>.87?'-':Math.abs(Math.sin(angle))>.87?'|':p.vx*p.vy>0?'\\':'/';
     for(let k=3;k>=1;k--){let back=k*.055;spark(p.x-p.vx*back,p.y-p.vy*back,ch,p.col,a*(.85-k*.15),p.size*.86)}
     spark(p.x,p.y,p.ch,p.col,a,p.size);
-    if(p.age<2.4&&i%4===0){let yy=shore+(shore-p.y)*.22;if(yy<H){let xx=p.x+Math.sin(yy*.15+time*4)*12;reflected.push([xx,yy,p.col,a*.45])}}
+    if(p.age<2.4&&i%4===0){let yy=shore+(shore-p.y)*.22;if(yy<H){let xx=p.x+Math.sin(yy*.15+time*4)*12;const r=reflected[reflectedCount]||(reflected[reflectedCount]=[]);r[0]=xx;r[1]=yy;r[2]=p.col;r[3]=a*.45;reflectedCount++}}
   }
+  if(dead){let w=0;for(let i=0;i<particles.length;i++)if(particles[i]!==null)particles[w++]=particles[i];particles.length=w;}
   ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();illuminateBridge();
   const fest=Math.max(0,Math.min(1,(time-30.26)/3.2));
   if(fest>0){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=fest*.48;ctx.drawImage(terrain,0,0,W,H);ctx.globalAlpha=1;ctx.font='7px monospace';ctx.textAlign='left';ctx.textBaseline='middle';for(const [wx,wy,delay] of celebrationWindows){const a=Math.max(0,Math.min(1,(fest-delay)*4));if(a>0){ctx.fillStyle=rgb([255,208,126],a*.78);ctx.fillText(':',wx,wy)}}ctx.restore();}
   drawGoldenTwinkle(fest);
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
-  const waterLights=lights.map(([bx,by,rad,col,ba])=>[bx,rad*.8+12,col,ba*2.8]);
+  const waterLights=waterLightBuffer;for(let i=0;i<lights.length;i++){const [bx,by,rad,col,ba]=lights[i],r=waterLights[i]||(waterLights[i]=[]);r[0]=bx;r[1]=rad*.8+12;r[2]=col;r[3]=ba*2.8;}waterLights.length=lights.length;
   for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R*(1+fest*.8),gg=107+G*(1+fest*.8),bb=148+B*(1+fest*.8);a+=A*fest*.65;const offset=Math.sin(y*.07+time*2)*10;for(const [bx,den,col,ba] of waterLights){let dx=(x-bx+offset)/den,fall=Math.exp(-dx*dx)*ba;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
-  for(const [x,y,col,a] of reflected)spark(x,y,'-',col,a,6);
+  for(let i=0;i<reflectedCount;i++){const [x,y,col,a]=reflected[i];spark(x,y,'-',col,a,6);}
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   // Boats occlude both ripple lighting and reflected firework particles.
   drawRiverBoats(fest);
   ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
 }
-function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){// Follow the soundtrack clock while audible; use animation time if muted or unavailable.
+function frame(now){const elapsed=prev?Math.max(0,(now-prev)/1000):0;let dt=Math.min(.12,elapsed);prev=now;if(!paused){// Follow the soundtrack clock while audible; use animation time if muted or unavailable.
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
-  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=duration+2&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=nextAmbient){const r=Math.random();if(r<.29){const n=4+Math.floor(Math.random()*5),step=rng(.18,.38);for(let j=0;j<n;j++)ambientVolley.push(time+j*step);nextAmbient=time+(n-1)*step+rng(3,8);}else{const n=r<.50?1:r<.76?2:3;for(let j=0;j<n;j++)ambientVolley.push(time);nextAmbient=time+rng(3,8);}}while(ambientVolley.length&&time>=ambientVolley[0]){ambientVolley.shift();launch(rng(.15,.85),rng(.16,.42),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum','willow']),rng(.4,.75),true);}if(time>=42&&!document.body.classList.contains('show-complete')){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt);if(time<duration||bar.style.width!=='100%')bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];riverBoats=resetBoats();clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=duration+2&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=nextAmbient){const r=Math.random();if(r<.29){const n=4+Math.floor(Math.random()*5),step=rng(.18,.38);for(let j=0;j<n;j++)ambientVolley.push(time+j*step);nextAmbient=time+(n-1)*step+rng(3,8);}else{const n=r<.50?1:r<.76?2:3;for(let j=0;j<n;j++)ambientVolley.push(time);nextAmbient=time+rng(3,8);}}while(ambientVolley.length&&time>=ambientVolley[0]){ambientVolley.shift();launch(rng(.15,.85),rng(.16,.42),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum','willow']),rng(.4,.75),true);}if(time>=42&&!document.body.classList.contains('show-complete')){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt,elapsed);if(time<duration||bar.style.width!=='100%')bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];riverBoats=resetBoats();clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];particlePool.length=0;reflectionBuffer.length=0;waterLightBuffer.length=0;bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>{if(request&&!(/iPhone|iPod/i.test(navigator.userAgent)))document.body.classList.add('fullscreen-fallback');else document.body.classList.remove('fullscreen-fallback');};if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
