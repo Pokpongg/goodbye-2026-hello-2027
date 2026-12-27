@@ -68,7 +68,7 @@ function initAudioMix(){
   }else mixBus.connect(output);
   output.connect(sfxCtx.destination);
   sfxMaster=sfxCtx.createGain();
-  sfxMaster.gain.value=.84;
+  sfxMaster.gain.value=1.26;
   sfxMaster.connect(mixBus);
   // Same-origin soundtrack: retain the media clock, route audio through the mix.
   // If media-source creation is unsupported, keep native HTML audio playback.
