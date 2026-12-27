@@ -38,6 +38,8 @@ body.cinematic.show-complete .controls{opacity:0;visibility:hidden;pointer-event
 .end h1{color:#fff8eb;text-shadow:0 2px 3px #03040b,0 0 9px #03040b,0 0 22px #03040b,0 0 36px #ffe1a52e}
 .end p{color:#fff3e2;text-shadow:0 1px 3px #03040b,0 0 9px #03040b,0 0 18px #03040b}
 .end .small,.end .last{color:#ffe1b2;text-shadow:0 1px 3px #03040b,0 0 9px #03040b,0 0 18px #03040b}
+.end{top:var(--greeting-top,29%);transform:translate(-50%,-50%)}
+@media(max-height:500px){.end{top:var(--greeting-top,29%)}.end h1{font-size:clamp(24px,8vh,44px)}.end .small,.end .last{margin:4px 0;font-size:9px}.end p{font-size:clamp(11px,3.3vh,16px);margin:5px 0;line-height:1.25}}
 </style>
 </head>
 <body class="waiting">
@@ -104,6 +106,9 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
   const deck=shore-H*.035, towerX=W*(W/H>1.5?.42:.39), height=Math.min(H*(W/H>1.5?.40:.35),W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
+  const greeting=document.getElementById('ending');
+  const greetingHeight=greeting.getBoundingClientRect().height;
+  greeting.style.setProperty('--greeting-top',Math.max(greetingHeight/2+8,Math.min(H*.29,top-26-greetingHeight/2))+'px');
   cityLights=[];celebrationWindows=[];twinklePoints=[];
   x.textBaseline='middle';x.font='7px monospace';
   // Layered riverside skyline; dotted windows, varied rooflines and antennae.
