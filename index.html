@@ -28,7 +28,7 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 <div class="start-screen" id="startScreen"><div><p>BANGKOK · NEW YEAR'S EVE</p><h1>Goodbye, 2026.</h1><button id="startShow">✦ &nbsp; Start fireworks / เริ่มแสดงพลุ</button><p>♫ &nbsp; Best enjoyed with sound</p></div></div><script>
 (()=>{'use strict';
 const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), end=document.getElementById('ending'), bar=document.getElementById('bar'), play=document.getElementById('play');
-let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],bridgeTwinkles=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
+let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],twinklePoints=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 let musicWanted=true, musicUnlocked=false;
 let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;const activeSfx=new Set();
@@ -82,7 +82,7 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
   const deck=shore-H*.035, towerX=W*.39, height=Math.min(H*.35,W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
-  cityLights=[];celebrationWindows=[];bridgeTwinkles=[];
+  cityLights=[];celebrationWindows=[];twinklePoints=[];
   x.textBaseline='middle';x.font='7px monospace';
   // Layered riverside skyline; dotted windows, varied rooflines and antennae.
   for(let k=0;k<2;k++){
@@ -102,11 +102,19 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
     x.lineWidth=width;x.strokeStyle=rgb(col,alpha*.38);x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();
     x.font=(spacing+3)+'px monospace';x.textAlign='center';x.fillStyle=rgb(col,alpha);for(let s=0;s<=dist;s+=spacing){let f=s/dist;x.fillText(ch,ax+dx*f,ay+dy*f)}
   }
+  // Cache the exact bridge geometry for the finale lights. No extra random calls.
+  function twinkleLine(ax,ay,bx,by,lag,span,spacing,offset,kind){
+    const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/spacing));
+    for(let i=0;i<=n;i++){
+      const p=i/n,phase=(offset*1.618+i*2.399)%tau;
+      twinklePoints.push({x:ax+(bx-ax)*p,y:ay+(by-ay)*p,lag:lag+span*p,phase,white:(i+offset)%4===0,kind});
+    }
+  }
   // Tall single golden pylon, asymmetric cable fan to each bank.
   const leg=height*.087, body=height*.036, merge=top+height*.65;
   for(let side of [-1,1]){
     const count=side<0?20:34, reach=side<0?towerX-W*.02:W*.98-towerX;
-    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%3===0){for(let j=1;j<=5;j++){const p=j/6;bridgeTwinkles.push([towerX+(anchor-towerX)*p,sy+(deck-sy)*p,p,q,side])}}}
+    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%2===0||i===count-1)twinkleLine(towerX,sy,anchor,deck,(sy-top)/height*.14,.49,Math.max(16,unit*.065),i+(side<0?0:31),'cable')}
   }
   // Tower silhouette, splitting into two legs above the deck.
   x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
@@ -116,6 +124,12 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   x.fillStyle='#25212a';x.fillRect(0,deck-3,W,8);lineAscii(0,deck-1,W,deck-1,bridgeGold,.80,5,1.4);
   x.font='7px monospace';for(let n=0;n<W;n+=6.5){x.fillStyle=rgb(rand()>.4?brightGold:[242,102,65],.35+rand()*.63);x.fillText(rand()>.5?'.':'-',n,deck+3)}
   for(let p of [W*.08,W*.89]){x.fillStyle='#1c1d24';x.fillRect(p-3,deck+5,7,shore-deck-5);lineAscii(p,deck+5,p,shore,[115,113,112],.6,4)}
+  // A continuous downward sweep on the tower, then outward along both sides of the deck.
+  twinkleLine(towerX,top-9,towerX,merge,0,.18,12,71,'tower');
+  for(const side of [-1,1]){
+    twinkleLine(towerX,merge,towerX+side*leg,shore,.18,.15,13,side<0?75:79,'tower');
+    twinkleLine(towerX,deck-1,side<0?0:W,deck-1,.48,.37,Math.max(13,unit*.045),side<0?83:87,'deck');
+  }
   cityLights.push([towerX,brightGold,.7],[towerX-leg,bridgeGold,.33],[towerX+leg,bridgeGold,.30]);
   x.textAlign='left';
   ripples=[];for(let yy=shore+4;yy<H;yy+=5.3)for(let xx=0;xx<W;xx+=7+rand()*8){if(rand()<.7){let R=0,G=0,B=0,A=0;for(const [lx,col,ba] of cityLights){let dx=(xx-lx+Math.sin(yy*.09)*8)/(ba>.25?W*.055+8:14),f=Math.exp(-dx*dx)*ba;R+=col[0]*f;G+=col[1]*f;B+=col[2]*f;A+=f*.45}ripples.push([xx,yy,rand()*.40+.045,rand()*tau,rand()*8+2,R,G,B,A]);}}
@@ -166,13 +180,30 @@ function illuminateBridge(){
   x.globalCompositeOperation='source-over';
   ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.92;ctx.drawImage(bridgeLight,0,0,W,H);ctx.restore();
 }
+const twinkleGold=[255,193,101],twinkleWhite=[255,235,188];
+function drawGoldenTwinkle(fest){
+  if(fest<=0||!ended)return;
+  // Show time continues after the soundtrack ends, so the bridge stays alive.
+  const elapsed=Math.max(0,time-30.26),reduced=reducedLight.matches;
+  const cycle=elapsed/4.8;
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(const p of twinklePoints){
+    const wave=reduced?.22:Math.pow(Math.max(0,Math.cos(tau*(cycle-p.lag))),10);
+    const shimmer=reduced?.30:Math.pow(.5+.5*Math.sin(elapsed*1.85+p.phase),5);
+    const a=fest*(.07+.58*wave+.20*shimmer);
+    if(a<.11)continue;
+    const size=p.kind==='tower'?5.2:p.kind==='deck'?4.5:3.8;
+    spark(p.x,p.y,'*',p.white?twinkleWhite:twinkleGold,a,size);
+  }
+  ctx.restore();
+}
 function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.fillStyle='#03040b';ctx.fillRect(0,0,W,H);ctx.drawImage(sky,0,0,W,H);lights=[];
   for(const b of bursts){b.t+=dt;let a=Math.exp(-b.t*1.05)*.42;lights.push([b.x,b.y,b.r,b.col,a]);lightAt(b.x,b.y,b.r*1.65,b.col,a*.60);}
   for(let i=shells.length-1;i>=0;i--){let b=shells[i];b.t=b.startAt===null?b.t+dt:Math.max(0,time-b.startAt);let p=Math.min(1,b.t/b.life),ease=1-Math.pow(1-p,2),x=b.sx+(b.x-b.sx)*p,y=b.sy+(b.y-b.sy)*ease;for(let j=0;j<8;j++){spark(x,y+j*4,'|',b.col,(1-j/9)*.8,6)} spark(x,y,'*',b.col,1,8);lights.push([x,y,30,b.col,.08]);if(p>=1){explode(b);shells.splice(i,1)}}
   ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();illuminateBridge();
   const fest=Math.max(0,Math.min(1,(time-30.26)/3.2));
   if(fest>0){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=fest*.48;ctx.drawImage(terrain,0,0,W,H);ctx.globalAlpha=1;ctx.font='7px monospace';ctx.textAlign='left';ctx.textBaseline='middle';for(const [wx,wy,delay] of celebrationWindows){const a=Math.max(0,Math.min(1,(fest-delay)*4));if(a>0){ctx.fillStyle=rgb([255,208,126],a*.78);ctx.fillText(':',wx,wy)}}ctx.restore();}
-  if(fest>0&&!reducedLight.matches){ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,p,q,side] of bridgeTwinkles){const wave=Math.pow(Math.max(0,Math.cos(time*1.8-p*5-q*.8)),8);const tw=.5+.5*Math.sin(time*2.1+q*31+p*17+side);const a=fest*(.08+.62*wave+.16*tw);spark(x,y,'*',[255,221,153],a,4.8+wave*2)}ctx.restore();ctx.globalAlpha=1;}
+  drawGoldenTwinkle(fest);
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
   for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R*(1+fest*.8),gg=107+G*(1+fest*.8),bb=148+B*(1+fest*.8);a+=A*fest*.65;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
