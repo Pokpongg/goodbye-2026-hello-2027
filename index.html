@@ -176,6 +176,12 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   x.fillStyle='#25212a';x.fillRect(0,deck-3,W,8);lineAscii(0,deck-1,W,deck-1,bridgeGold,.80,5,1.4);
   x.font='7px monospace';for(let n=0;n<W;n+=6.5){x.fillStyle=rgb(rand()>.4?brightGold:[242,102,65],.35+rand()*.63);x.fillText(rand()>.5?'.':'-',n,deck+3)}
   for(let p of [W*.08,W*.89]){x.fillStyle='#1c1d24';x.fillRect(p-3,deck+5,7,shore-deck-5);lineAscii(p,deck+5,p,shore,[115,113,112],.6,4)}
+  // Restore only the near (left) pylon leg where the deck crosses it.
+  // Clip to the deck strip so the existing silhouette and glyphs remain unchanged elsewhere.
+  x.save();x.beginPath();x.rect(0,deck-3,W,8);x.clip();
+  x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body*1.1,merge);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.closePath();x.fill();
+  for(let off=-body*.68;off<=body*.68;off+=3.8)lineAscii(towerX+off*.7,merge,towerX-leg+off*.55,shore,brightGold,.76,4,1.2);
+  x.restore();
   // A continuous downward sweep on the tower, then outward along both sides of the deck.
   twinkleLine(towerX,top-9,towerX,merge,0,.18,12,71,'tower');
   for(const side of [-1,1]){
