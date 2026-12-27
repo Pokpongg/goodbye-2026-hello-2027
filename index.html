@@ -26,6 +26,10 @@ body.cinematic.show-complete .controls{background:#090b1755}
 .end .small,.end .last{margin:clamp(6px,2.5vh,24px) 0}
 .end p{font-size:clamp(13px,min(3vw,4vh),23px);margin:clamp(6px,2.5vh,22px) 0}
 @media(max-height:500px){.end{top:35%}.end p{line-height:1.3}}
+body.cinematic.fullscreen-fallback:not(.show-complete) .controls{opacity:1;visibility:visible;pointer-events:auto;left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));transform:none;background:#090b1733;border:0}
+body.cinematic.fullscreen-fallback:not(.show-complete) .controls button:not(#full){display:none}
+body.cinematic.fullscreen-fallback.show-complete #full{display:inline-block}
+.end.fading{opacity:0;transition:opacity 3s ease}
 </style>
 </head>
 <body class="waiting">
@@ -301,16 +305,16 @@ function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!pau
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
-  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=42)document.body.classList.add('show-complete');draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');clearSfx();time=0;idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+  while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=42){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');clearSfx();time=0;idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
-const enter=async()=>{document.body.classList.add('immersive');try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){/* iPhone uses immersive viewport fallback */}};
+const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>document.body.classList.add('fullscreen-fallback');if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 document.getElementById('full').onclick=enter;document.getElementById('exit').onclick=leave;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('immersive')});
 c.addEventListener('pointerdown',e=>{if(ended)return; if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),.83,true)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')leave();if(e.key===' '&&e.target===document.body){e.preventDefault();play.click()}});document.addEventListener('visibilitychange',()=>{prev=0});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{let ow=W,oh=H;resize();if(ow&&oh){for(const a of [...particles,...bursts,...shells]){a.x*=W/ow;a.y*=H/oh;if(a.sx!==undefined){a.sx*=W/ow;a.sy*=H/oh}}}draw(0)},80)});
-document.getElementById('startShow').onclick=()=>{document.getElementById('startScreen').hidden=true;document.body.classList.remove('waiting');prev=0;reset();enter()};resize();draw(0);raf=requestAnimationFrame(frame);
+document.getElementById('startShow').onclick=()=>{document.getElementById('startScreen').hidden=true;document.body.classList.remove('waiting');prev=0;enter();reset()};resize();draw(0);raf=requestAnimationFrame(frame);
 })();
 </script>
 </body>
