@@ -215,13 +215,13 @@ function drawFinaleStars(){
   ctx.restore();
 }
 // Three small sightseeing boats, with independent river lanes and looping wakes.
-const riverBoats=[{lane:.23,dir:1,phase:.12,speed:12,scale:.72},{lane:.49,dir:-1,phase:.73,speed:17,scale:1},{lane:.77,dir:1,phase:.46,speed:20,scale:1.15}];
+const riverBoats=[{lane:.16,dir:1,phase:.19,speed:12,scale:.65,delay:0},{lane:.25,dir:-1,phase:.19,speed:14,scale:.68,delay:.65},{lane:.44,dir:-1,phase:.68,speed:17,scale:.91,delay:1.2},{lane:.56,dir:1,phase:.73,speed:16,scale:.96,delay:1.8},{lane:.79,dir:1,phase:.46,speed:20,scale:1.18,delay:2.4}];
 function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const b of riverBoats){
     const k=b.scale*Math.min(1.65,1.65*W/390),span=W+240;
-    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[0])));
+    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[0]))-b.delay);
     const travel=(120+b.phase*W+sailing*b.speed)%span;
     const x=b.dir>0?travel-120:W+120-travel;
     const y=shore+(H-shore)*b.lane+Math.sin(time*1.2+b.phase*6)*.7;
