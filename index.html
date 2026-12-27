@@ -183,6 +183,7 @@ for(let i=0;i<5;i++)choreography.push([17.9+i*.30,.14+i*.18,.31-.055*Math.sin(i*
 for(let i=0;i<3;i++)for(const side of [-1,1])choreography.push([20.0+i*.43,.5+side*(.36-i*.14),.29-i*.035,side<0?4:5,'peony',.75]);
 for(const [x,y,col] of [[.19,.34,2],[.39,.19,4],[.63,.23,2],[.83,.36,0]])choreography.push([23.35,x,y,col,'heart',.78]);
 for(let i=plan.length-1;i>=0;i--)if(plan[i][7]>=11.8&&plan[i][0]<25.4)plan.splice(i,1);
+for(let i=0;i<5;i++)choreography.push([33.25,.12+i*.19,.49,i%2?0:3,'chrysanthemum',.65]);
 for(const [burst,x,y,col,kind,size] of choreography)plan.push([burst-1.05,x,y,col,kind,size,false,burst]);
 plan.sort((a,b)=>a[0]-b[0]);
 function launch(fx,fy,ci,kind,scale,instant=false,startAt=null,burstAt=null){
@@ -296,7 +297,7 @@ function drawRiverBoats(fest){
 function drawShootingStar(){
   const p=(time-40)/2;
   if(p<0||p>=1||reducedLight.matches)return;
-  const x=W*(.86-.58*p),y=H*(.12+.18*p);
+  const x=W*(.86-.79*p),y=H*(.12+.18*p);
   const a=Math.min(1,p*12)*(1-Math.pow(p,3));
   ctx.save();ctx.globalCompositeOperation='screen';
   for(let j=18;j>=1;j--){
