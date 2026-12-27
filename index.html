@@ -287,15 +287,18 @@ function drawFinaleStars(){
   ctx.restore();
 }
 // Three small sightseeing boats, with independent river lanes and looping wakes.
-const riverBoats=[{lane:.16,dir:1,phase:.19,speed:12,scale:.65,delay:0},{lane:.25,dir:-1,phase:.19,speed:14,scale:.68,delay:.65},{lane:.44,dir:-1,phase:.78,speed:17,scale:.91,delay:1.2},{lane:.56,dir:1,phase:.73,speed:16,scale:.96,delay:1.8},{lane:.79,dir:1,phase:.46,speed:20,scale:1.18,delay:2.4}];
+const initialRiverBoats=[{lane:.16,dir:1,phase:.19,speed:12,scale:.65,delay:0},{lane:.25,dir:-1,phase:.19,speed:14,scale:.68,delay:.65},{lane:.44,dir:-1,phase:.78,speed:17,scale:.91,delay:1.2},{lane:.56,dir:1,phase:.73,speed:16,scale:.96,delay:1.8},{lane:.79,dir:1,phase:.46,speed:20,scale:1.18,delay:2.4}];
+let riverBoats=initialRiverBoats.map(b=>({...b}));
 function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const b of riverBoats){
+  for(const b of riverBoats.slice().sort((a,b)=>a.lane-b.lane)){
+    if(b.returnAt!==undefined&&time<b.returnAt)continue;
     const k=.9*b.scale*Math.min(1.65,1.65*W/390,(H-shore)/85);
-    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[7]))-2-b.delay);
-    const travel=120+b.phase*W+sailing*b.speed;
-    const x=b.dir>0?travel-120:W+120-travel;
+    const sailing=Math.max(0,time-(b.returnAt??(Math.max(...plan.map(cue=>cue[7]))+2+b.delay)));
+    const travel=(b.returnAt===undefined?b.phase*W:-65)+sailing*b.speed;
+    const x=b.dir>0?travel:W-travel;
+    if(travel>W+100){const lane=rng(.13,.85);Object.assign(b,{lane,dir:Math.random()<.5?1:-1,phase:Math.random(),speed:(10+13*lane)*rng(.85,1.2),scale:(.48+.88*lane)*rng(.92,1.08),returnAt:time+rng(5,15)});continue;}
     if(x < -180 || x > W+180)continue;
     const y=shore+(H-shore)*b.lane+Math.sin(time*1.2+b.phase*6)*.7;
     const width=48*k, gold=[255,207,128];
@@ -365,7 +368,7 @@ function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!pau
     time=Math.max(time,music.currentTime,Math.min(time+dt,music.currentTime+.035));
   }else time+=dt;
   while(idx<plan.length&&time>=plan[idx][0]){const [start,x,y,col,type,size,instant,burstAt]=plan[idx++];launch(x,y,col,type,size,instant,start,burstAt)} if(time>=30.26&&!ended){ended=true;document.getElementById('showTitle').textContent='HELLO 2027';end.classList.add('visible');end.setAttribute('aria-hidden','false')}if(time>=duration+2&&musicWanted&&!nightSource&&sfxCtx){loadNight();syncNight()}if(time>=nextAmbient){const r=Math.random();if(r<.29){const n=4+Math.floor(Math.random()*5),step=rng(.18,.38);for(let j=0;j<n;j++)ambientVolley.push(time+j*step);nextAmbient=time+(n-1)*step+rng(3,8);}else{const n=r<.50?1:r<.76?2:3;for(let j=0;j<n;j++)ambientVolley.push(time);nextAmbient=time+rng(3,8);}}while(ambientVolley.length&&time>=ambientVolley[0]){ambientVolley.shift();launch(rng(.15,.85),rng(.16,.42),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum','willow']),rng(.4,.75),true);}if(time>=42){document.body.classList.add('show-complete');end.classList.add('fading');end.setAttribute('aria-hidden','true');}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+function reset(){document.body.classList.remove('show-complete');document.body.classList.add('cinematic');time=0;nextAmbient=45;ambientVolley=[];riverBoats=initialRiverBoats.map(b=>({...b}));clearSfx();idx=0;ended=false;document.getElementById('showTitle').textContent='GOODBYE 2026';particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible','fading');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
 document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused){music.pause();clearSfx()}else syncMusic()};
 const enter=()=>{document.body.classList.add('immersive');const root=document.documentElement;const request=root.requestFullscreen||root.webkitRequestFullscreen;const fallback=()=>{if(request&&!(/iPhone|iPod/i.test(navigator.userAgent)))document.body.classList.add('fullscreen-fallback');else document.body.classList.remove('fullscreen-fallback');};if(document.fullscreenElement||document.webkitFullscreenElement){document.body.classList.remove('fullscreen-fallback');return;}if(!request){fallback();return;}try{const pending=request.call(root);Promise.resolve(pending).then(()=>{if(document.fullscreenElement||document.webkitFullscreenElement)document.body.classList.remove('fullscreen-fallback');else fallback()}).catch(fallback)}catch(e){fallback()}};
 const leave=async()=>{document.body.classList.remove('immersive','cinematic');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
