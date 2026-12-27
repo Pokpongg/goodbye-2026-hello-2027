@@ -28,7 +28,7 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 <div class="start-screen" id="startScreen"><div><p>BANGKOK · NEW YEAR'S EVE</p><h1>Goodbye, 2026.</h1><button id="startShow">✦ &nbsp; Start fireworks / เริ่มแสดงพลุ</button><p>♫ &nbsp; Best enjoyed with sound</p></div></div><script>
 (()=>{'use strict';
 const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), end=document.getElementById('ending'), bar=document.getElementById('bar'), play=document.getElementById('play');
-let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
+let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],bridgeTwinkles=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 let musicWanted=true, musicUnlocked=false;
 let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;const activeSfx=new Set();
@@ -82,7 +82,7 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   bridgeLight=document.createElement('canvas');bridgeLight.width=Math.max(1,Math.ceil(W*.5));bridgeLight.height=Math.max(1,Math.ceil(H*.5));bridgeCtx=bridgeLight.getContext('2d');bridgeCtx.setTransform(bridgeLight.width/W,0,0,bridgeLight.height/H,0,0);
   // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
   const deck=shore-H*.035, towerX=W*.39, height=Math.min(H*.35,W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
-  cityLights=[];celebrationWindows=[];
+  cityLights=[];celebrationWindows=[];bridgeTwinkles=[];
   x.textBaseline='middle';x.font='7px monospace';
   // Layered riverside skyline; dotted windows, varied rooflines and antennae.
   for(let k=0;k<2;k++){
@@ -106,7 +106,7 @@ function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||
   const leg=height*.087, body=height*.036, merge=top+height*.65;
   for(let side of [-1,1]){
     const count=side<0?20:34, reach=side<0?towerX-W*.02:W*.98-towerX;
-    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8)}
+    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8);if(i%3===0){for(let j=1;j<=5;j++){const p=j/6;bridgeTwinkles.push([towerX+(anchor-towerX)*p,sy+(deck-sy)*p,p,q,side])}}}
   }
   // Tower silhouette, splitting into two legs above the deck.
   x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
@@ -172,6 +172,7 @@ function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';c
   ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();illuminateBridge();
   const fest=Math.max(0,Math.min(1,(time-30.26)/3.2));
   if(fest>0){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=fest*.48;ctx.drawImage(terrain,0,0,W,H);ctx.globalAlpha=1;ctx.font='7px monospace';ctx.textAlign='left';ctx.textBaseline='middle';for(const [wx,wy,delay] of celebrationWindows){const a=Math.max(0,Math.min(1,(fest-delay)*4));if(a>0){ctx.fillStyle=rgb([255,208,126],a*.78);ctx.fillText(':',wx,wy)}}ctx.restore();}
+  if(fest>0&&!reducedLight.matches){ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,p,q,side] of bridgeTwinkles){const wave=Math.pow(Math.max(0,Math.cos(time*1.8-p*5-q*.8)),8);const tw=.5+.5*Math.sin(time*2.1+q*31+p*17+side);const a=fest*(.08+.62*wave+.16*tw);spark(x,y,'*',[255,221,153],a,4.8+wave*2)}ctx.restore();ctx.globalAlpha=1;}
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
   for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R*(1+fest*.8),gg=107+G*(1+fest*.8),bb=148+B*(1+fest*.8);a+=A*fest*.65;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
