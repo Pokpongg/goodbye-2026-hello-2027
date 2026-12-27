@@ -47,9 +47,65 @@ const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), 
 let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=[],celebrationWindows=[],twinklePoints=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=true,ended=false,idx=0,raf=0;
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 let musicWanted=true, musicUnlocked=false;
-let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;const activeSfx=new Set();
+let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;
+let mixBus=null,mainMediaSource=null;const activeSfx=new Set();
 const sfxBytes=fetch('firework.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
-music.volume=.88;music.muted=false;
+music.volume=.86;music.muted=false;
+// Keep all audible layers on one bus, with gentle peak control and headroom.
+function initAudioMix(){
+  mixBus=sfxCtx.createGain();
+  const output=sfxCtx.createGain();
+  output.gain.value=.92;
+  if(sfxCtx.createDynamicsCompressor){
+    const limiter=sfxCtx.createDynamicsCompressor();
+    limiter.threshold.value=-5;
+    limiter.knee.value=4;
+    limiter.ratio.value=16;
+    limiter.attack.value=.003;
+    limiter.release.value=.16;
+    mixBus.connect(limiter);
+    limiter.connect(output);
+  }else mixBus.connect(output);
+  output.connect(sfxCtx.destination);
+  sfxMaster=sfxCtx.createGain();
+  sfxMaster.gain.value=.56;
+  sfxMaster.connect(mixBus);
+  // Same-origin soundtrack: retain the media clock, route audio through the mix.
+  // If media-source creation is unsupported, keep native HTML audio playback.
+  try{
+    mainMediaSource=sfxCtx.createMediaElementSource(music);
+    const musicGain=sfxCtx.createGain();
+    musicGain.gain.value=.86;
+    music.volume=1;
+    mainMediaSource.connect(musicGain);
+    musicGain.connect(mixBus);
+  }catch(e){music.volume=.78;}
+}
+function fadeOut(gain,source,seconds=.055){
+  const now=sfxCtx.currentTime;
+  if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
+  else{
+    const current=gain.gain.value;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(current,now);
+  }
+  gain.gain.setTargetAtTime(0,now,seconds/5);
+  try{source.stop(now+seconds)}catch(e){}
+}
+// Overlap the tail with the head, so a 60s ambience loop has no hard seam.
+const nightOverlap=.04;
+function smoothNightLoop(buffer){
+  const n=Math.min(Math.round(nightOverlap*buffer.sampleRate),Math.floor(buffer.length/4));
+  if(n<2)return buffer;
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const x=buffer.getChannelData(c),last=x.length-n;
+    for(let i=0;i<n;i++){
+      const w=i/(n-1);
+      x[last+i]=x[last+i]*(1-w)+x[i]*w;
+    }
+  }
+  return buffer;
+}
 let nightBuffer,nightSource,nightGain,nightLoading=false,nightRetry=0;
 // Silent Night (Mohr autograph, c. 1820). Render soft strings into the
 // orchestra's own 60-second loop so pause, gain and loop boundaries match.
@@ -61,6 +117,14 @@ async function blendNight(buffer){
   bed.buffer=buffer;
   bed.connect(ctx.destination);
   bed.start();
+  const stringsBus=ctx.createGain();
+  stringsBus.gain.value=.82;
+  const toneFilter=ctx.createBiquadFilter();
+  toneFilter.type='lowpass';
+  toneFilter.frequency.value=2100;
+  toneFilter.Q.value=.707;
+  stringsBus.connect(toneFilter);
+  toneFilter.connect(ctx.destination);
   const wave=ctx.createPeriodicWave(new Float32Array(7),
     new Float32Array([0,1,.42,.24,.14,.065,.035]));
   function strings(note,start,length,level){
@@ -69,7 +133,7 @@ async function blendNight(buffer){
     env.gain.linearRampToValueAtTime(level,start+Math.min(.38,length*.42));
     env.gain.linearRampToValueAtTime(level*.8,end);
     env.gain.exponentialRampToValueAtTime(.00001,end+1.45);
-    env.connect(ctx.destination);
+    env.connect(stringsBus);
     for(const cents of [-5,0,5]){
       const voice=ctx.createOscillator();
       voice.setPeriodicWave(wave);
@@ -91,16 +155,22 @@ async function blendNight(buffer){
 }
 function syncNight(){
   if(!musicWanted||paused||time<duration+2){
-    if(nightSource){nightSource.stop();nightSource.disconnect();nightGain.disconnect();nightSource=null}
+    if(nightSource){
+      const source=nightSource,gain=nightGain;
+      nightSource=null;
+      source.onended=()=>{source.disconnect();gain.disconnect()};
+      fadeOut(gain,source);
+    }
     return;
   }
   if(!sfxCtx||!nightBuffer||nightSource)return;
   nightSource=sfxCtx.createBufferSource();
   nightSource.buffer=nightBuffer;
   nightSource.loop=true;
+  nightSource.loopStart=Math.min(nightOverlap,nightBuffer.duration/4);
   nightGain=sfxCtx.createGain();
   nightSource.connect(nightGain);
-  nightGain.connect(sfxCtx.destination);
+  nightGain.connect(mixBus);
   const now=sfxCtx.currentTime;
   nightGain.gain.setValueAtTime(0,now);
   nightGain.gain.linearRampToValueAtTime(.32,now+3);
@@ -113,7 +183,7 @@ async function loadNight(){
     const res=await fetch('night.mp3');
     if(!res.ok)throw Error(res.status);
     const decoded=await sfxCtx.decodeAudioData(await res.arrayBuffer());
-    nightBuffer=await blendNight(decoded).catch(()=>decoded);
+    nightBuffer=smoothNightLoop(await blendNight(decoded).catch(()=>decoded));
     syncNight();
   }catch(e){nightRetry=performance.now()+10000}
   finally{nightLoading=false}
@@ -122,17 +192,17 @@ function prepareSfx(){
   if(!musicWanted||paused)return;
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   try{
-    if(!sfxCtx){sfxCtx=new AC();sfxMaster=sfxCtx.createGain();sfxMaster.gain.value=.65;sfxMaster.connect(sfxCtx.destination)}
+    if(!sfxCtx){sfxCtx=new AC();initAudioMix()}
     if(sfxCtx.state!=='running')sfxCtx.resume().catch(()=>{});
     loadNight();if(!sfxBuffer&&!sfxLoading){sfxLoading=true;sfxBytes.then(bytes=>{if(!bytes)return null;return sfxCtx.decodeAudioData(bytes.slice(0))}).then(buffer=>{if(buffer)sfxBuffer=buffer}).catch(()=>{}).finally(()=>{sfxLoading=false})}
   }catch(e){}
 }
-function clearSfx(){stopMainStrings();syncNight();for(const src of activeSfx){try{src.stop()}catch(e){}}activeSfx.clear()}
+function clearSfx(){stopMainStrings();syncNight();for(const src of activeSfx){try{src.fadeOut()}catch(e){}}activeSfx.clear()}
 function fireworkSound(b){
   if(!musicWanted||paused||!sfxBuffer||!sfxCtx||sfxCtx.state!=='running')return;
   try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;gain.gain.value=(time>=45?.5:1)*(.58+Math.min(b.scale,1.4)*.10)/Math.max(1,Math.sqrt(activeSfx.size));src.connect(gain);
   let pan=null;if(sfxCtx.createStereoPanner){pan=sfxCtx.createStereoPanner();pan.pan.value=Math.max(-.65,Math.min(.65,(b.x/W-.5)*1.3));gain.connect(pan);pan.connect(sfxMaster)}else gain.connect(sfxMaster);
-  activeSfx.add(src);src.onended=()=>{activeSfx.delete(src);src.disconnect();gain.disconnect();if(pan)pan.disconnect()};src.start()}catch(e){}
+  src.fadeOut=()=>fadeOut(gain,src);activeSfx.add(src);src.onended=()=>{activeSfx.delete(src);src.disconnect();gain.disconnect();if(pan)pan.disconnect()};src.start()}catch(e){}
 }
 
 function musicUI(){musicToggle.innerHTML=musicUnlocked&&musicWanted?'♫ &nbsp; On':'♫ &nbsp; Sound';musicToggle.setAttribute('aria-label',musicUnlocked&&musicWanted?'Mute sound':'Enable sound');musicToggle.setAttribute('aria-pressed',String(musicUnlocked&&musicWanted))}
@@ -472,7 +542,7 @@ function stopMainStrings(){
   if(!mainStrings)return;
   const {bus,voices}=mainStrings,now=sfxCtx.currentTime;
   bus.gain.setTargetAtTime(0,now,.008);
-  for(const voice of voices)voice.stop(now+.05);
+  for(const voice of voices){try{voice.stop(now+.05)}catch(e){}}
   mainStrings=null;
 }
 for(const event of ['pause','waiting','seeking','ended'])music.addEventListener(event,stopMainStrings);
@@ -487,8 +557,19 @@ function followMainStrings(){
   if(mainStrings&&Math.abs(mainStrings.origin-origin)<.16)return;
   stopMainStrings();
   const bus=sfxCtx.createGain(),voices=[];
+  bus.gain.value=.82;
   mainStrings={bus,voices,origin};
-  bus.connect(sfxCtx.destination);
+  const toneFilter=sfxCtx.createBiquadFilter();
+  toneFilter.type='lowpass';
+  toneFilter.frequency.value=2400;
+  toneFilter.Q.value=.707;
+  bus.connect(toneFilter);
+  toneFilter.connect(mixBus);
+  let liveVoices=0;
+  function releaseVoice(v,env){
+    v.disconnect();
+    if(--liveVoices===0){bus.disconnect();toneFilter.disconnect()}
+  }
   const wave=sfxCtx.createPeriodicWave(new Float32Array(7),
     new Float32Array([0,1,.47,.28,.15,.08,.04]));
   const phrase=[
@@ -513,9 +594,12 @@ function followMainStrings(){
       v.connect(env);
       v.start(start);
       v.stop(end+(key===67?1.15:.5));
+      liveVoices++;
+      v.onended=()=>releaseVoice(v,env);
       voices.push(v);
     }
   }
+  if(!liveVoices){bus.disconnect();toneFilter.disconnect()}
 }
 function frame(now){
   if(document.hidden){resuming=true;raf=requestAnimationFrame(frame);return}
