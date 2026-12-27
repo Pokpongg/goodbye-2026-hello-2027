@@ -259,13 +259,16 @@ function draw(dt){ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';c
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
   for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R*(1+fest*.8),gg=107+G*(1+fest*.8),bb=148+B*(1+fest*.8);a+=A*fest*.65;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
-  drawRiverBoats(fest);
   for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.age+=dt;if(p.age>=p.life){particles.splice(i,1);continue}const friction=Math.exp(-dt*(p.type==='willow'?.63:.78));p.vx*=friction;p.vy=p.vy*friction+unit*.083*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;let f=Math.pow(1-p.age/p.life,.67),tw=.70+.30*Math.sin(p.tw+time*17),a=f*tw;if(p.y>shore-2)continue;
     const angle=Math.atan2(p.vy,p.vx),ch=Math.abs(Math.cos(angle))>.87?'-':Math.abs(Math.sin(angle))>.87?'|':p.vx*p.vy>0?'\\':'/';
     for(let k=3;k>=1;k--){let back=k*.055;spark(p.x-p.vx*back,p.y-p.vy*back,ch,p.col,a*(.85-k*.15),p.size*.86)}
     spark(p.x,p.y,p.ch,p.col,a,p.size);
     if(p.age<2.4&&i%4===0){let yy=shore+(shore-p.y)*.22;if(yy<H){let xx=p.x+Math.sin(yy*.15+time*4)*12;spark(xx,yy,'-',p.col,a*.45,6)}}
-  }ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
+  }
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  // Boats occlude both ripple lighting and reflected firework particles.
+  drawRiverBoats(fest);
+  ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
 }
 function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){// Follow the soundtrack clock while audible; use animation time if muted or unavailable.
   if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended){
