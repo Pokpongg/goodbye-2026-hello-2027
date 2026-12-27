@@ -48,7 +48,7 @@ let W,H,D,shore,unit,sky,terrain,bridgeLight,bridgeCtx,stars,ripples,cityLights=
 const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
 let musicWanted=true, musicUnlocked=false;
 let sfxCtx=null,sfxMaster=null,sfxBuffer=null,sfxLoading=false;
-let mixBus=null,mainMediaSource=null;const activeSfx=new Set();
+let mixBus=null,mainMediaSource=null,mainMusicGain=null;const activeSfx=new Set();
 const sfxBytes=fetch('firework.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 music.volume=.86;music.muted=false;
 // Keep all audible layers on one bus, with gentle peak control and headroom.
@@ -74,7 +74,7 @@ function initAudioMix(){
   // If media-source creation is unsupported, keep native HTML audio playback.
   try{
     mainMediaSource=sfxCtx.createMediaElementSource(music);
-    const musicGain=sfxCtx.createGain();
+    const musicGain=mainMusicGain=sfxCtx.createGain();
     musicGain.gain.value=.86;
     music.volume=1;
     mainMediaSource.connect(musicGain);
@@ -197,10 +197,10 @@ function prepareSfx(){
     loadNight();if(!sfxBuffer&&!sfxLoading){sfxLoading=true;sfxBytes.then(bytes=>{if(!bytes)return null;return sfxCtx.decodeAudioData(bytes.slice(0))}).then(buffer=>{if(buffer)sfxBuffer=buffer}).catch(()=>{}).finally(()=>{sfxLoading=false})}
   }catch(e){}
 }
-function clearSfx(){stopMainStrings();syncNight();for(const src of activeSfx){try{src.fadeOut()}catch(e){}}activeSfx.clear()}
+function clearSfx(){if(mainMusicGain){const now=sfxCtx.currentTime;mainMusicGain.gain.cancelScheduledValues(now);mainMusicGain.gain.setTargetAtTime(.86,now,.025);}stopMainStrings();syncNight();for(const src of activeSfx){try{src.fadeOut()}catch(e){}}activeSfx.clear()}
 function fireworkSound(b){
   if(!musicWanted||paused||!sfxBuffer||!sfxCtx||sfxCtx.state!=='running')return;
-  try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;gain.gain.value=(time>=45?.5:1)*(.58+Math.min(b.scale,1.4)*.10)/Math.max(1,Math.sqrt(activeSfx.size));src.connect(gain);
+  try{const src=sfxCtx.createBufferSource(),gain=sfxCtx.createGain();src.buffer=sfxBuffer;src.playbackRate.value=.92+Math.random()*.16;const finale=b.startAt!==null&&time>=26.4&&time<=29.4;const overlap=Math.max(1,activeSfx.size);const attenuation=finale?Math.max(.65,overlap**(-.25)):1/Math.sqrt(overlap);gain.gain.value=(time>=45?.5:1)*(.58+Math.min(b.scale,1.4)*.10)*attenuation;if(finale&&mainMusicGain){const now=sfxCtx.currentTime;const g=mainMusicGain.gain;g.cancelScheduledValues(now);g.setTargetAtTime(.73,now,.025);g.setTargetAtTime(.86,now+.20,.15);}src.connect(gain);
   let pan=null;if(sfxCtx.createStereoPanner){pan=sfxCtx.createStereoPanner();pan.pan.value=Math.max(-.65,Math.min(.65,(b.x/W-.5)*1.3));gain.connect(pan);pan.connect(sfxMaster)}else gain.connect(sfxMaster);
   src.fadeOut=()=>fadeOut(gain,src);activeSfx.add(src);src.onended=()=>{activeSfx.delete(src);src.disconnect();gain.disconnect();if(pan)pan.disconnect()};src.start()}catch(e){}
 }
