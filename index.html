@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#03040b">
 <title>Goodbye 2026 — Hello 2027</title>
-<meta name="description" content="An evening of ASCII fireworks above a quiet Japanese lake.">
+<meta name="description" content="An evening of ASCII fireworks above Bangkok's Chao Phraya River and the Rama VIII Bridge.">
 <style>
 :root{color-scheme:dark;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#03040b;color:#e5e3e1}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}body{height:100dvh}canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
@@ -15,20 +15,28 @@ button{font:inherit;color:#d8d8e4;background:transparent;border:0;padding:11px 1
 .end{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;width:min(90%,650px);pointer-events:none;opacity:0;transition:opacity 2.2s; text-shadow:0 0 30px #070711,0 2px 12px #000}
 .end.visible{opacity:1}.end .small{letter-spacing:.26em;color:#e7c9a5;font-size:clamp(10px,2vw,13px);margin:0 0 24px}.end h1{font-family:Georgia,serif;letter-spacing:-.04em;font-size:clamp(48px,10vw,100px);margin:0;font-weight:400;line-height:.98;color:#f5e9d6}.end p{font-family:Georgia,serif;font-size:clamp(16px,3vw,23px);line-height:1.6;color:#c9cad7;margin-top:22px}.end .last{font:11px ui-monospace,monospace;letter-spacing:.16em;color:#bb9e82;margin-top:24px}
 .immersive header,.immersive .controls,.immersive .progress{opacity:0;pointer-events:none}.immersive .exit{display:block}.exit{display:none;position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:#10112060;color:#f3e0c3;opacity:.6}
-@media(max-width:400px){header{left:16px}button{padding:10px 10px;font-size:11px}.controls{gap:3px}}
+@media(max-width:500px){header{left:16px}button{padding:10px 8px;font-size:10px}.controls{gap:2px;max-width:calc(100vw - 16px)}}
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="Animated ASCII fireworks over mountains, a Japanese pagoda, and a reflecting lake"></canvas>
-<header><strong>HANABI &nbsp; / &nbsp; 花火</strong><span>GOODBYE 2026 · HELLO 2027</span></header>
+<canvas id="scene" aria-label="Animated ASCII fireworks over the illuminated Rama VIII Bridge and Chao Phraya River in Bangkok"></canvas>
+<header><strong>BANGKOK &nbsp; / &nbsp; กรุงเทพฯ</strong><span>GOODBYE 2026 · HELLO 2027</span></header>
 <div class="end" id="ending" aria-live="polite" aria-hidden="true"><p class="small">GOODBYE, 2026</p><h1>Hello, 2027.</h1><p>Let the past be a memory.<br>Here's to new beginnings.</p><p class="last">HAPPY NEW YEAR ✦</p></div>
-<div class="controls" aria-label="Playback controls"><button id="play" aria-label="Pause fireworks">Ⅱ &nbsp; Pause</button><button id="replay" aria-label="Replay fireworks">↻ &nbsp; Replay</button><button id="full" aria-label="Fullscreen">⛶ &nbsp; Fullscreen</button></div>
+<audio id="music" src="orchestra.mp3" preload="auto" playsinline></audio><div class="controls" aria-label="Playback controls"><button id="musicToggle" aria-label="Enable orchestral music">♫ &nbsp; Music</button><button id="play" aria-label="Pause fireworks">Ⅱ &nbsp; Pause</button><button id="replay" aria-label="Replay fireworks">↻ &nbsp; Replay</button><button id="full" aria-label="Fullscreen">⛶ &nbsp; Fullscreen</button></div>
 <button class="exit" id="exit" aria-label="Exit fullscreen">×</button>
 <div class="progress" aria-hidden="true"><i id="bar"></i></div>
 <script>
 (()=>{'use strict';
 const c=document.getElementById('scene'), ctx=c.getContext('2d',{alpha:false}), end=document.getElementById('ending'), bar=document.getElementById('bar'), play=document.getElementById('play');
-let W,H,D,shore,unit,sky,terrain,stars,ripples,lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=false,ended=false,idx=0,raf=0;
+let W,H,D,shore,unit,sky,terrain,stars,ripples,cityLights=[],lights=[],shells=[],bursts=[],particles=[],time=0,prev=0,paused=false,ended=false,idx=0,raf=0;
+const music=document.getElementById('music'),musicToggle=document.getElementById('musicToggle');
+let musicWanted=true, musicUnlocked=false;
+music.volume=.88;
+function musicUI(){musicToggle.innerHTML=musicUnlocked&&musicWanted?'♫ &nbsp; On':'♫ &nbsp; Music';musicToggle.setAttribute('aria-label',musicUnlocked&&musicWanted?'Mute orchestral music':'Enable orchestral music');musicToggle.setAttribute('aria-pressed',String(musicUnlocked&&musicWanted))}
+function syncMusic(restart=false){if(!musicWanted||paused||time>=duration){music.pause();return}try{if(restart||Math.abs(music.currentTime-time)>.25)music.currentTime=restart?0:Math.min(time,duration-.05)}catch(e){}music.play().then(()=>{musicUnlocked=true;musicUI()}).catch(()=>{musicUI()})}
+musicToggle.onclick=()=>{if(musicWanted&&musicUnlocked){musicWanted=false;music.pause();musicUI()}else{musicWanted=true;syncMusic()}};
+music.addEventListener('ended',musicUI);
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#musicToggle,#play,#replay'))return;if(musicWanted&&!musicUnlocked&&!paused)syncMusic()}, {passive:true});
 const tau=Math.PI*2, duration=37, colors=[[255,198,148],[150,206,255],[253,124,169],[255,238,185],[191,173,255],[135,241,214]];
 const rng=(a,b)=>a+Math.random()*(b-a), choice=a=>a[Math.floor(Math.random()*a.length)], rgb=(v,a=1)=>'rgba('+v.join(',')+','+Math.max(0,Math.min(1,a))+')';
 let seed=42;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
@@ -38,23 +46,46 @@ function noise(x){return Math.sin(x*37)*.007+Math.sin(x*97+1)*.004+Math.sin(x*19
 function resize(){W=c.clientWidth;H=c.clientHeight;D=Math.min(devicePixelRatio||1,1.65);c.width=Math.round(W*D);c.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);shore=H*.80;unit=Math.min(W,H*.83);seed=421;
   let x;[sky,x]=layer();let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#02030a');g.addColorStop(.55,'#080c1d');g.addColorStop(.79,'#151727');g.addColorStop(1,'#03050d');x.fillStyle=g;x.fillRect(0,0,W,H);
   stars=[];for(let i=0;i<Math.min(400,W*H/2700);i++){let sx=rand()*W,sy=rand()*shore*.83,a=.12+rand()*.44;stars.push([sx,sy,a,rand()*6]);x.fillStyle=rgb([171,190,227],a*.7);x.font=(rand()<.1?8:6)+'px monospace';x.fillText(rand()<.09?'+':'.',sx,sy)}
-  [terrain,x]=layer();const step=W<500?4:5, row=step*.92;
-  const ranges=[{pts:[[0,.70],[.10,.66],[.23,.70],[.32,.63],[.43,.69],[.55,.66],[.68,.57],[.74,.50],[.79,.50],[.85,.57],[.93,.64],[1,.67]],col:[67,79,112],snow:true},{pts:[[0,.63],[.08,.58],[.14,.61],[.2,.66],[.30,.70],[.39,.71],[.44,.74],[.53,.70],[.61,.72],[.69,.70],[.77,.64],[.84,.62],[.92,.66],[1,.64]],col:[41,48,72],snow:false}];
-  for(const r of ranges){x.beginPath();x.moveTo(0,shore);for(let xx=0;xx<=W+step;xx+=step){let f=xx/W;x.lineTo(xx,H*(ridge(f,r.pts)+noise(f)));}x.lineTo(W,shore);x.closePath();x.fillStyle=r.snow?'#101727':'#080d18';x.fill();
-    x.font=(step+2)+'px monospace';for(let yy=H*.48;yy<shore;yy+=row)for(let xx=0;xx<W;xx+=step){let f=xx/W,top=H*(ridge(f,r.pts)+noise(f));if(yy<top||rand()<.16)continue;let dep=(yy-top)/H,bright=Math.max(.08,.82-dep*3.6)*(0.53+rand()*.7);let snow=r.snow&&f>.66&&f<.87&&dep<.033+Math.sin(xx*.17)*.015;let col=snow?[150,166,186]:r.col;x.fillStyle=rgb(col,bright);x.fillText(dep<.015?choice(['^','/','\\','*']):choice(['.','·',':',';','+','|']),xx,yy);}
+  [terrain,x]=layer();
+  // An original ASCII interpretation of Bangkok at night: skyline and Rama VIII Bridge.
+  const deck=shore-H*.035, towerX=W*.39, height=Math.min(H*.35,W*.58), top=deck-height, bridgeGold=[235,176,75], brightGold=[255,217,133];
+  cityLights=[];
+  x.textBaseline='middle';x.font='7px monospace';
+  // Layered riverside skyline; dotted windows, varied rooflines and antennae.
+  for(let k=0;k<2;k++){
+    let xx=-10;
+    while(xx<W){
+      const bw=13+rand()*38, bh=H*(.027+Math.pow(rand(),2)*.092)*(k===0?1:.64), bottom=shore-(k===0?H*.022:0), yy=bottom-bh;
+      x.fillStyle=k===0?'#101727':'#090d16';x.fillRect(xx,yy,bw-2,bh);
+      x.fillStyle='rgba(113,139,180,.30)';x.fillRect(xx,yy,bw-2,1);
+      if(rand()<.2){x.fillStyle='#546070';x.fillRect(xx+bw*.6,yy-5,1,5)}
+      for(let wy=yy+6;wy<bottom-3;wy+=7)for(let wx=xx+4;wx<xx+bw-3;wx+=5.5){if(rand()<.35){let col=rand()<.55?[230,172,91]:[139,177,219];x.fillStyle=rgb(col,.18+rand()*.44);x.fillText(rand()<.5?'.':':',wx,wy)}}
+      if(rand()<.58)cityLights.push([xx+bw*.5,rand()>.5?[255,177,95]:[130,179,220],.07+rand()*.07]);
+      xx+=bw;
+    }
   }
-  // Five-tier pagoda, each roof drawn from small illuminated ASCII glyphs.
-  const tx=W*.155, base=shore-H*.017, ph=Math.min(H*.205,W*.33), pw=ph*.47, gy=ph/27;
-  x.fillStyle='#080a11';x.fillRect(tx-pw*.23,base-ph*.85,pw*.46,ph*.85);
-  x.textAlign='center';x.font=Math.max(6,gy*1.1)+'px monospace';x.textBaseline='middle';
-  for(let l=0;l<5;l++){let yy=base-ph*.18-l*ph*.145, half=pw*(.53-l*.065),bw=half*.58;
-    x.fillStyle='#171518';x.fillRect(tx-bw,yy-gy*2.3,bw*2,gy*3.8);
-    for(let q=-bw;q<=bw;q+=gy*.75){x.fillStyle=rgb([240,177,95],.45+rand()*.48);x.fillText(rand()<.33?'|':':',tx+q,yy-gy*.6)}
-    for(let q=-half;q<=half;q+=gy*.67){let lift=-gy*1.5*(1-Math.abs(q)/half)+gy*.6*Math.pow(Math.abs(q)/half,7);x.fillStyle=rgb([239,180,105],.45+rand()*.42);x.fillText(q<-half*.76?'/':q>half*.76?'\\':'_',tx+q,yy-gy*2+lift);x.fillStyle=rgb([123,79,50],.63);x.fillText('=',tx+q*.88,yy-gy*.8+lift)}
+  function lineAscii(ax,ay,bx,by,col,alpha,spacing=4,width=1){
+    const dx=bx-ax,dy=by-ay,dist=Math.hypot(dx,dy),ch=Math.abs(dy)<Math.abs(dx)*.24?'_':Math.abs(dx)<Math.abs(dy)*.24?'|':dx*dy>0?'\\\\':'/';
+    x.lineWidth=width;x.strokeStyle=rgb(col,alpha*.38);x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke();
+    x.font=(spacing+3)+'px monospace';x.textAlign='center';x.fillStyle=rgb(col,alpha);for(let s=0;s<=dist;s+=spacing){let f=s/dist;x.fillText(ch,ax+dx*f,ay+dy*f)}
   }
-  x.fillStyle='#b78755';for(let i=0;i<7;i++)x.fillText(i%2?'|':'+',tx,base-ph*.95+i*gy*.7);x.fillStyle='#a48b68';x.fillText('^',tx,base-ph);
-  x.textAlign='left';x.textBaseline='alphabetic';x.font='7px monospace';for(let i=0;i<W/6;i++){if(rand()<.42){let px=rand()*W,py=shore-rand()*H*.016;x.fillStyle=rgb([255,179,100],.2+rand()*.5);x.fillText(rand()<.4?':':'.',px,py)}}
-  ripples=[];for(let yy=shore+4;yy<H;yy+=5.3)for(let xx=0;xx<W;xx+=7+rand()*8){if(rand()<.7)ripples.push([xx,yy,rand()*.40+.045,rand()*tau,rand()*8+2]);}
+  // Tall single golden pylon, asymmetric cable fan to each bank.
+  const leg=height*.087, body=height*.036, merge=top+height*.65;
+  for(let side of [-1,1]){
+    const count=side<0?20:34, reach=side<0?towerX-W*.02:W*.98-towerX;
+    for(let i=0;i<count;i++){const q=(i+1)/count,anchor=towerX+side*(leg+q*(reach-leg)),sy=top+height*(.07+(1-q)*.48);lineAscii(towerX,sy,anchor,deck,bridgeGold,.26+q*.27,4.3,.8)}
+  }
+  // Tower silhouette, splitting into two legs above the deck.
+  x.fillStyle='#8f5b21';x.beginPath();x.moveTo(towerX-body,top);x.lineTo(towerX+body,top);x.lineTo(towerX+body*1.1,merge);x.lineTo(towerX+leg+body*.72,shore);x.lineTo(towerX+leg-body*.72,shore);x.lineTo(towerX,merge+height*.053);x.lineTo(towerX-leg+body*.65,shore);x.lineTo(towerX-leg-body*.65,shore);x.lineTo(towerX-body*1.1,merge);x.closePath();x.fill();
+  for(let off=-body*.68;off<=body*.68;off+=3.8){lineAscii(towerX+off,top,towerX+off,merge,brightGold,.86,4,1.5);for(let side of [-1,1])lineAscii(towerX+off*.7,merge,towerX+side*leg+off*.55,shore,brightGold,.76,4,1.2)}
+  x.textAlign='center';x.font='10px monospace';x.fillStyle=rgb(brightGold);x.fillText('^',towerX,top-9);x.fillText('*',towerX,top-15);x.fillText('=',towerX,top-2);
+  // Deck, piers, traffic lights expressed as tiny ASCII marks.
+  x.fillStyle='#25212a';x.fillRect(0,deck-3,W,8);lineAscii(0,deck-1,W,deck-1,bridgeGold,.80,5,1.4);
+  x.font='7px monospace';for(let n=0;n<W;n+=6.5){x.fillStyle=rgb(rand()>.4?brightGold:[242,102,65],.35+rand()*.63);x.fillText(rand()>.5?'.':'-',n,deck+3)}
+  for(let p of [W*.08,W*.89]){x.fillStyle='#1c1d24';x.fillRect(p-3,deck+5,7,shore-deck-5);lineAscii(p,deck+5,p,shore,[115,113,112],.6,4)}
+  cityLights.push([towerX,brightGold,.7],[towerX-leg,bridgeGold,.33],[towerX+leg,bridgeGold,.30]);
+  x.textAlign='left';
+  ripples=[];for(let yy=shore+4;yy<H;yy+=5.3)for(let xx=0;xx<W;xx+=7+rand()*8){if(rand()<.7){let R=0,G=0,B=0,A=0;for(const [lx,col,ba] of cityLights){let dx=(xx-lx+Math.sin(yy*.09)*8)/(ba>.25?W*.055+8:14),f=Math.exp(-dx*dx)*ba;R+=col[0]*f;G+=col[1]*f;B+=col[2]*f;A+=f*.45}ripples.push([xx,yy,rand()*.40+.045,rand()*tau,rand()*8+2,R,G,B,A]);}}
 }
 const atlas=new Map(); function glyph(char,col){const key=char+col.join();if(atlas.has(key))return atlas.get(key);let a=document.createElement('canvas');a.width=a.height=40;let x=a.getContext('2d');x.font='bold 18px monospace';x.textAlign='center';x.textBaseline='middle';x.shadowColor=rgb(col);x.shadowBlur=12;x.fillStyle=rgb(col);x.fillText(char,20,20);x.shadowBlur=2;x.fillStyle='rgba(255,255,255,.8)';x.fillText(char,20,20);atlas.set(key,a);return a}
 function spark(x,y,ch,col,a,size){if(a<.035)return;ctx.globalAlpha=a;const s=size*2.8;ctx.drawImage(glyph(ch,col),x-s/2,y-s/2,s,s)}
@@ -75,7 +106,7 @@ function draw(dt){ctx.globalAlpha=1;ctx.drawImage(sky,0,0,W,H);lights=[];
   ctx.globalAlpha=1;ctx.drawImage(terrain,0,0,W,H);ctx.save();ctx.globalCompositeOperation='screen';for(const [x,y,r,col,a] of lights)if(a>.01)lightAt(x,Math.max(y+H*.16,shore-H*.23),r*1.6,col,a*.28);ctx.restore();
   // Live water: each ASCII ripple samples all active explosions.
   ctx.fillStyle='#03060e';ctx.fillRect(0,shore,W,H-shore);ctx.font='9px monospace';ctx.textBaseline='middle';
-  for(const [x,y,base,phase,len] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=base*(.57+.43*wave),rr=86,gg=107,bb=148;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
+  for(const [x,y,base,phase,len,R,G,B,A] of ripples){let wave=Math.sin(time*3+phase+y*.11),a=(base+A)*(.57+.43*wave),rr=86+R,gg=107+G,bb=148+B;for(const [bx,by,rad,col,ba] of lights){let dx=(x-bx+Math.sin(y*.07+time*2)*10)/(rad*.8+12),fall=Math.exp(-dx*dx)*ba*2.8;rr+=col[0]*fall;gg+=col[1]*fall;bb+=col[2]*fall;a+=fall*.95}ctx.fillStyle=rgb([Math.min(255,rr),Math.min(255,gg),Math.min(255,bb)],Math.min(.96,a));ctx.fillRect(x+wave*3,y,Math.max(1,len*.7),wave>.65?1.6:1)}
   for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.age+=dt;if(p.age>=p.life){particles.splice(i,1);continue}const friction=Math.exp(-dt*(p.type==='willow'?.63:.78));p.vx*=friction;p.vy=p.vy*friction+unit*.083*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;let f=Math.pow(1-p.age/p.life,.67),tw=.70+.30*Math.sin(p.tw+time*17),a=f*tw;if(p.y>shore-2)continue;
     const angle=Math.atan2(p.vy,p.vx),ch=Math.abs(Math.cos(angle))>.87?'-':Math.abs(Math.sin(angle))>.87?'|':p.vx*p.vy>0?'\\':'/';
     for(let k=3;k>=1;k--){let back=k*.055;spark(p.x-p.vx*back,p.y-p.vy*back,ch,p.col,a*(.85-k*.15),p.size*.86)}
@@ -83,16 +114,16 @@ function draw(dt){ctx.globalAlpha=1;ctx.drawImage(sky,0,0,W,H);lights=[];
     if(p.age<2.4&&i%4===0){let yy=shore+(shore-p.y)*.22;if(yy<H){let xx=p.x+Math.sin(yy*.15+time*4)*12;spark(xx,yy,'-',p.col,a*.45,6)}}
   }ctx.globalAlpha=1;bursts=bursts.filter(b=>b.t<4.5);
 }
-function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){time+=dt;while(idx<plan.length&&time>=plan[idx][0]){const [,x,y,col,type,size]=plan[idx++];launch(x,y,col,type,size)} if(time>=34&&!ended){ended=true;end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
-function reset(){time=0;idx=0;ended=false;particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';draw(0)}
-document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks')};
+function frame(now){let dt=prev?Math.min(.12,(now-prev)/1000):0;prev=now;if(!paused){time+=dt;if(musicWanted&&musicUnlocked&&!music.paused&&!music.ended)time=Math.max(time,music.currentTime);while(idx<plan.length&&time>=plan[idx][0]){const [,x,y,col,type,size]=plan[idx++];launch(x,y,col,type,size)} if(time>=34&&!ended){ended=true;end.classList.add('visible');end.setAttribute('aria-hidden','false')}draw(dt);bar.style.width=Math.min(100,time/duration*100)+'%';}raf=requestAnimationFrame(frame)}
+function reset(){time=0;idx=0;ended=false;particles=[];bursts=[];shells=[];paused=false;end.classList.remove('visible');end.setAttribute('aria-hidden','true');play.innerHTML='Ⅱ &nbsp; Pause';play.setAttribute('aria-label','Pause fireworks');bar.style.width='0%';try{music.currentTime=0}catch(e){}syncMusic(true);draw(0)}
+document.getElementById('replay').onclick=reset;play.onclick=()=>{paused=!paused;play.innerHTML=paused?'▶ &nbsp; Play':'Ⅱ &nbsp; Pause';play.setAttribute('aria-label',paused?'Resume fireworks':'Pause fireworks');if(paused)music.pause();else syncMusic()};
 const enter=async()=>{document.body.classList.add('immersive');try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){/* iPhone uses immersive viewport fallback */}};
 const leave=async()=>{document.body.classList.remove('immersive');try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
 document.getElementById('full').onclick=enter;document.getElementById('exit').onclick=leave;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('immersive')});
 c.addEventListener('pointerdown',e=>{if(ended){reset();return} if(!paused&&e.clientY<shore)launch(e.clientX/W,Math.max(.12,Math.min(.60,e.clientY/H)),Math.floor(Math.random()*colors.length),choice(['peony','ring','heart','chrysanthemum']),.83,true)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')leave();if(e.key===' '&&e.target===document.body){e.preventDefault();play.click()}});document.addEventListener('visibilitychange',()=>{prev=0});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{let ow=W,oh=H;resize();if(ow&&oh){for(const a of [...particles,...bursts,...shells]){a.x*=W/ow;a.y*=H/oh;if(a.sx!==undefined){a.sx*=W/ow;a.sy*=H/oh}}}draw(0)},80)});
-resize();draw(0);raf=requestAnimationFrame(frame);
+resize();draw(0);raf=requestAnimationFrame(frame);syncMusic();
 })();
 </script>
 </body>
