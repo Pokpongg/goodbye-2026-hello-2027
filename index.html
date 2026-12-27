@@ -220,9 +220,10 @@ function drawRiverBoats(fest){
   ctx.save();ctx.beginPath();ctx.rect(0,shore,W,H-shore);ctx.clip();
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const b of riverBoats){
-    const k=b.scale*Math.min(1,W/390),span=W+180;
-    const travel=(b.phase*span+time*b.speed)%span;
-    const x=b.dir>0?travel-90:W+90-travel;
+    const k=b.scale*Math.min(1.65,1.65*W/390),span=W+240;
+    const sailing=Math.max(0,time-Math.max(...plan.map(cue=>cue[0])));
+    const travel=(120+b.phase*W+sailing*b.speed)%span;
+    const x=b.dir>0?travel-120:W+120-travel;
     const y=shore+(H-shore)*b.lane+Math.sin(time*1.2+b.phase*6)*.7;
     const width=48*k, gold=[255,207,128];
     // Broken warm reflections and tapering wake, behind the hull.
@@ -232,7 +233,7 @@ function drawRiverBoats(fest){
       ctx.fillRect(x-width*.32+wobble,yy,width*.64*(1-j*.08),Math.max(1,k));
     }
     for(let j=1;j<=8;j++){
-      const xx=x-b.dir*(width*.5+j*5*k),alpha=(1-j/9)*.22;
+      const xx=x-b.dir*(width*.5+j*5*k),alpha=(1-j/9)*.22*Math.min(1,sailing/2);
       ctx.fillStyle=rgb([156,182,211],alpha);
       ctx.fillRect(xx,y+2*k+Math.sin(time*2+j)*k,4*k,1);
       ctx.fillRect(xx,y+4*k+j*.5*k,3*k,1);
